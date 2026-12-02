@@ -1,0 +1,42 @@
+// Peta interaktif Jendela Maps (MapLibre GL JS). Pelengkap: halaman publik tetap punya tautan HTML biasa.
+// Style peta berasal dari data-style (env MAP_STYLE_URL). Tanpa style → latar polos + penanda (tidak bergantung endpoint tile publik).
+import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+const el = document.getElementById('jm-map');
+if (el) {
+  const styleUrl = el.dataset.style || '', compact = el.classList.contains('compact');
+  const blank: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8f3ec' } }] };
+  const map = new maplibregl.Map({ container: el, style: styleUrl || blank, center: [118, -2.5], zoom: compact ? 3.2 : 3.6, attributionControl: { compact: true }, cooperativeGestures: compact });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  const q = new URLSearchParams();
+  if (el.dataset.kategori) q.set('kategori', el.dataset.kategori);
+  if (el.dataset.wilayah) q.set('wilayah', el.dataset.wilayah);
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  map.on('load', async () => {
+    let data: GeoJSON.FeatureCollection;
+    try { const r = await fetch('/api/jm/map' + (q.toString() ? '?' + q : '')); if (!r.ok) throw new Error(String(r.status)); data = await r.json(); } catch { return; }
+    map.addSource('places', { type: 'geojson', data, cluster: true, clusterMaxZoom: 11, clusterRadius: 50 });
+    map.addLayer({ id: 'clusters', type: 'circle', source: 'places', filter: ['has', 'point_count'], paint: { 'circle-color': '#0e9f5a', 'circle-opacity': 0.88, 'circle-radius': ['step', ['get', 'point_count'], 16, 10, 22, 50, 28], 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
+    map.addLayer({ id: 'cluster-count', type: 'symbol', source: 'places', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff' } });
+    map.addLayer({ id: 'point', type: 'circle', source: 'places', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#0b5d33', 'circle-radius': 7, 'circle-stroke-width': 2.5, 'circle-stroke-color': '#fff' } });
+    const feats = data.features as GeoJSON.Feature<GeoJSON.Point>[];
+    if (feats.length) {
+      const b = new maplibregl.LngLatBounds(); feats.forEach(f => b.extend(f.geometry.coordinates as [number, number]));
+      const focus = feats.find(f => f.properties?.slug === el.dataset.focus);
+      if (focus) { map.jumpTo({ center: focus.geometry.coordinates as [number, number], zoom: 12 }); popup(focus); } else map.fitBounds(b, { padding: 50, maxZoom: 10, duration: 0 });
+    }
+    map.on('click', 'clusters', async e => {
+      const f = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0]; if (!f) return;
+      const z = await (map.getSource('places') as maplibregl.GeoJSONSource).getClusterExpansionZoom(f.properties!.cluster_id);
+      map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom: z });
+    });
+    map.on('click', 'point', e => { const f = e.features?.[0]; if (f) popup(f as unknown as GeoJSON.Feature<GeoJSON.Point>); });
+    for (const l of ['clusters', 'point']) { map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer')); map.on('mouseleave', l, () => (map.getCanvas().style.cursor = '')); }
+  });
+  function popup(f: GeoJSON.Feature<GeoJSON.Point>) {
+    const p = f.properties || {};
+    new maplibregl.Popup({ offset: 12 }).setLngLat(f.geometry.coordinates as [number, number])
+      .setHTML(`<strong>${esc(p.title)}</strong><br>${p.cat ? esc(p.cat) + (p.region ? ' · ' : '') : ''}${esc(p.region)}<br><a href="/tempat/${encodeURIComponent(p.slug)}">Buka halaman tempat →</a>`).addTo(map);
+  }
+}
