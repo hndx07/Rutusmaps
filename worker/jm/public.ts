@@ -18,7 +18,7 @@ const xml = (s: string) => s.replace(/[<>&'"]/g, ch => ({ '<': '&lt;', '>': '&gt
 
 async function sitemap(env: JmEnv, o: string): Promise<Response> {
   const d = await S.sitemapData(env.DB), day = (s?: string) => (s ? `<lastmod>${s.slice(0, 10)}</lastmod>` : '');
-  const img = (k?: string, alt?: string) => (k ? `<image:image><image:loc>${xml(`${o}/media/${k}?w=1280`)}</image:loc>${alt ? `<image:caption>${xml(alt)}</image:caption>` : ''}</image:image>` : '');
+  const img = (k?: string, alt?: string) => (k ? `<image:image><image:loc>${xml(/^demo\/[a-z0-9-]+\.webp$/.test(k) ? `${o}/${k}` : `${o}/media/${k}?w=1280`)}</image:loc>${alt ? `<image:caption>${xml(alt)}</image:caption>` : ''}</image:image>` : '');
   const u = (path: string, extra = '') => `<url><loc>${xml(o + path)}</loc>${extra}</url>`;
   const rows = [...['/', '/peta', '/tempat', '/destinasi', '/sejarah', '/tempat-unik', '/artikel', '/wilayah'].map(p => u(p)),
     ...d.places.flatMap(p => [u(`/tempat/${p.slug}`, day(p.updated_at) + img(p.r2_key, p.alt_text)), ...(p.has_history ? [u(`/tempat/${p.slug}/riwayat`, day(p.updated_at))] : [])]),

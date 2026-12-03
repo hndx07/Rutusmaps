@@ -20,11 +20,14 @@ const dateId = (iso: string | null | undefined) => (iso ? docDateLabel(iso.slice
 const WIDTHS = [320, 640, 960, 1280];
 export function img(key: string | null | undefined, alt: string | null | undefined, o: { w?: number | null; h?: number | null; sizes?: string; eager?: boolean; cls?: string } = {}): string {
   if (!key) return '';
-  const set = WIDTHS.map(w => `/media/${key}?w=${w} ${w}w`).join(', ');
   const dim = o.w && o.h ? ` width="${o.w}" height="${o.h}"` : '';
+  // Aset demo ikut disimpan di static assets agar landing contoh langsung tampil tanpa unggah R2.
+  // Saat gambar diganti lewat panel admin, key uploads/... tetap dilayani endpoint /media seperti biasa.
+  if (/^demo\/[a-z0-9-]+\.webp$/.test(key)) return `<img${o.cls ? ` class="${o.cls}"` : ''} src="/${key}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+  const set = WIDTHS.map(w => `/media/${key}?w=${w} ${w}w`).join(', ');
   return `<img${o.cls ? ` class="${o.cls}"` : ''} src="/media/${key}?w=960" srcset="${set}" sizes="${o.sizes || '(min-width:900px) 33vw, 100vw'}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
 }
-const ogImg = (c: Ctx, key?: string | null) => `${c.origin}${key ? `/media/${key}?w=1280` : '/og-image.png'}`;
+const ogImg = (c: Ctx, key?: string | null) => `${c.origin}${key ? (/^demo\/[a-z0-9-]+\.webp$/.test(key) ? `/${key}` : `/media/${key}?w=1280`) : '/og-image.png'}`;
 
 export function layout(c: Ctx, p: Page): string {
   const site = c.settings.site || {}, name = BRAND.name;
@@ -85,18 +88,18 @@ export function home(c: Ctx, d: { featured: PlaceCard[]; articles: ArticleCard[]
   const s = c.settings.site || {};
   const stats = [[d.counts.places, 'tempat'], [d.counts.history, 'catatan dokumentasi'], [d.counts.regions, 'wilayah']].filter(x => Number(x[0]) > 0)
     .map(([n, l]) => `<li><b>${Number(n).toLocaleString('id-ID')}</b><span>${l}</span></li>`).join('');
-  const tiles = [['/peta', 'Peta interaktif', 'Eksplorasi seluruh Nusantara'], ['/sejarah', 'Warisan sejarah', 'Telusuri jejak masa lalu'], ['/tempat', 'Dokumentasi tahunan', 'Lihat perubahan dari tahun ke tahun'], ['/destinasi', 'Destinasi wisata', 'Temukan tempat terbaik']]
-    .map(([h, t, x]) => `<a class="tile" href="${h}"><b>${t}</b><span>${x}</span></a>`).join('');
+  const tiles = [['/peta', s.tile_1_title || 'Peta interaktif', s.tile_1_desc || 'Eksplorasi seluruh Nusantara'], ['/sejarah', s.tile_2_title || 'Warisan sejarah', s.tile_2_desc || 'Telusuri jejak masa lalu'], ['/tempat', s.tile_3_title || 'Dokumentasi tahunan', s.tile_3_desc || 'Lihat perubahan dari tahun ke tahun'], ['/destinasi', s.tile_4_title || 'Destinasi wisata', s.tile_4_desc || 'Temukan tempat terbaik']]
+    .map(([h, t, x]) => `<a class="tile" href="${h}"><b>${esc(t)}</b><span>${esc(x)}</span></a>`).join('');
   const body = `<section class="hero"><div class="wrap hero-in"><h1>${esc(s.hero_title || BRAND.name)}</h1><p class="lead">${esc(s.hero_subtitle || BRAND.tagline)}</p>
-<p class="sub">Jelajahi destinasi wisata, warisan sejarah, budaya, dan tempat unik di Indonesia, lengkap dengan dokumentasi perubahan dari tahun ke tahun.</p>
+<p class="sub">${esc(s.hero_intro || 'Jelajahi destinasi wisata, warisan sejarah, budaya, dan tempat unik di Indonesia, lengkap dengan dokumentasi perubahan dari tahun ke tahun.')}</p>
 <form class="hs-form" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat, kota, atau cerita…" aria-label="Cari tempat" maxlength="80"><button>Cari</button></form>
 <div class="cta"><a class="btn" href="/peta">Jelajahi Peta</a><a class="btn alt" href="/tempat">Lihat Semua Tempat →</a></div>${stats ? `<ul class="stats">${stats}</ul>` : ''}</div></section>
 <div class="wrap"><div class="tiles">${tiles}</div>
-${d.cats.some(x => x.n) ? `<section class="sec"><h2>Jelajahi menurut kategori</h2><div class="chips big">${d.cats.filter(x => x.n).map(x => `<a class="chip" href="/tempat?kategori=${x.slug}">${esc(x.name)} <small>${x.n}</small></a>`).join('')}</div></section>` : ''}
-${d.mappable ? `<section class="sec"><div class="sec-h"><h2>Peta Nusantara</h2><a href="/peta">Buka peta penuh →</a></div>${mapBox(c, { compact: true })}</section>` : ''}
-<section class="sec"><div class="sec-h"><h2>Tempat pilihan</h2><a href="/tempat">Semua tempat →</a></div>${d.featured.length ? `<div class="grid">${d.featured.map(placeCard).join('')}</div>` : empty('Belum ada tempat yang diterbitkan.')}</section>
-${d.history.length ? `<section class="sec"><div class="sec-h"><h2>Dokumentasi perubahan terbaru</h2></div><div class="hl">${d.history.map(h => `<a class="hi" href="/tempat/${h.place_slug}/riwayat">${h.photo ? img(h.photo, h.photo_alt, { sizes: '120px' }) : '<span class="ph"></span>'}<span><small>${esc(docDateLabel(h.documented_at, h.date_precision, h.year))} · ${esc(CHANGE_LABEL[h.change_type] || '')}</small><b>${esc(h.title)}</b><em>${esc(h.place_title)}</em></span></a>`).join('')}</div></section>` : ''}
-${d.articles.length ? `<section class="sec"><div class="sec-h"><h2>Artikel terbaru</h2><a href="/artikel">Semua artikel →</a></div><div class="grid">${d.articles.map(articleCard).join('')}</div></section>` : ''}</div>`;
+${d.cats.some(x => x.n) ? `<section class="sec"><h2>${esc(s.categories_title || 'Jelajahi menurut kategori')}</h2><div class="chips big">${d.cats.filter(x => x.n).map(x => `<a class="chip" href="/tempat?kategori=${x.slug}">${esc(x.name)} <small>${x.n}</small></a>`).join('')}</div></section>` : ''}
+${d.mappable ? `<section class="sec"><div class="sec-h"><h2>${esc(s.map_title || 'Peta Nusantara')}</h2><a href="/peta">Buka peta penuh →</a></div>${mapBox(c, { compact: true })}</section>` : ''}
+<section class="sec"><div class="sec-h"><h2>${esc(s.featured_title || 'Tempat pilihan')}</h2><a href="/tempat">Semua tempat →</a></div>${d.featured.length ? `<div class="grid">${d.featured.map(placeCard).join('')}</div>` : empty('Belum ada tempat yang diterbitkan.')}</section>
+${d.history.length ? `<section class="sec"><div class="sec-h"><h2>${esc(s.history_title || 'Dokumentasi perubahan terbaru')}</h2></div><div class="hl">${d.history.map(h => `<a class="hi" href="/tempat/${h.place_slug}/riwayat">${h.photo ? img(h.photo, h.photo_alt, { sizes: '120px' }) : '<span class="ph"></span>'}<span><small>${esc(docDateLabel(h.documented_at, h.date_precision, h.year))} · ${esc(CHANGE_LABEL[h.change_type] || '')}</small><b>${esc(h.title)}</b><em>${esc(h.place_title)}</em></span></a>`).join('')}</div></section>` : ''}
+${d.articles.length ? `<section class="sec"><div class="sec-h"><h2>${esc(s.articles_title || 'Artikel terbaru')}</h2><a href="/artikel">Semua artikel →</a></div><div class="grid">${d.articles.map(articleCard).join('')}</div></section>` : ''}</div>`;
   return { title: BRAND.name, desc: s.description || BRAND.description, active: 'home', body, map: d.mappable, canonical: '/',
     ld: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: c.origin, description: BRAND.description, inLanguage: 'id', potentialAction: { '@type': 'SearchAction', target: `${c.origin}/tempat?q={search_term_string}`, 'query-input': 'required name=search_term_string' } },
       { '@context': 'https://schema.org', '@type': 'Organization', name: BRAND.name, url: c.origin, logo: `${c.origin}/android-chrome-512x512.png` }] };

@@ -40,7 +40,7 @@ export function Media({ can }: { can: Can }) {
       {can('jm', 'w') && <form><label>Unggah gambar (maks 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; add(f); }} /></label><p className="err">{msg}</p></form>}
       <Status err={err} loading={!data} />
       {data && <div className="grid">{data.rows.map(r => (
-        <div key={r.id}><img src={`/media/${r.object_key}?w=320`} alt="" loading="lazy" /><p>{r.object_key}</p>
+        <div key={r.id}><img src={String(r.object_key).startsWith('demo/') ? `/${r.object_key}` : `/media/${r.object_key}?w=320`} alt="" loading="lazy" /><p>{r.object_key}</p>
           {can('jm', 'd') && <button className="d" onClick={() => del(r.id)}>Hapus</button>}</div>))}</div>}
       {data && !data.rows.length && <p>Belum ada gambar.</p>}
       {data && <Pager page={data.page} total={data.total} per={data.per} onPage={setPage} />}
@@ -49,7 +49,7 @@ export function Media({ can }: { can: Can }) {
 }
 
 const SET: Record<string, [string, string?][]> = {
-  site: [['hero_title'], ['hero_subtitle', 'textarea'], ['tagline'], ['description', 'textarea'], ['contact_email'], ['footer_note']] };
+  site: [['hero_title'], ['hero_subtitle', 'textarea'], ['hero_intro', 'textarea'], ['tagline'], ['description', 'textarea'], ['tile_1_title'], ['tile_1_desc'], ['tile_2_title'], ['tile_2_desc'], ['tile_3_title'], ['tile_3_desc'], ['tile_4_title'], ['tile_4_desc'], ['categories_title'], ['map_title'], ['featured_title'], ['history_title'], ['articles_title'], ['contact_email'], ['footer_note']] };
 const SET_TITLE: Record<string, string> = { site: 'Beranda, SEO bawaan & kontak' };
 
 function SettingsForm({ k, init, writable }: { k: string; init: Record<string, string>; writable: boolean }) {
@@ -78,7 +78,7 @@ export function Settings({ can }: { can: Can }) {
   return (
     <>
       <h1>Pengaturan</h1>
-      <p style={{ color: 'var(--dim)' }}>Kosongkan kolom untuk memakai teks bawaan Jendela Maps. Judul/deskripsi SEO per halaman diatur di formulir tempat dan artikel; sitemap dan robots dibuat otomatis dari konten berstatus Terbit.</p>
+      <p style={{ color: 'var(--dim)' }}>Landing dummy dapat diedit dari bagian ini. Data tempat dan artikel contoh dapat diubah melalui tab <b>Tempat</b> dan <b>Artikel &amp; Editorial</b>; gambar dapat diganti dari formulir masing-masing atau tab <b>Media</b>. Awali penggantian data contoh sebelum situs dipublikasikan ke pengguna.</p>
       {Object.keys(SET).map(k => <SettingsForm key={k} k={k} init={v[k] || {}} writable={can('jm_site', 'w')} />)}
     </>
   );
