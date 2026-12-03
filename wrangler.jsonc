@@ -7,7 +7,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "jendela-maps-media" }],
   // Cloudflare D1: konten (tempat, riwayat, artikel, wilayah, kategori, sumber), audit, dan agregat analytics.
   // Buat: npx wrangler d1 create jendela-maps → salin database_id ke bawah → npx wrangler d1 migrations apply jendela-maps --remote
-  "d1_databases": [{ "binding": "DB", "database_name": "jendela-maps", "database_id": "GANTI-DENGAN-DATABASE-ID", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "jendela-maps", "database_id": "276f64d2-3201-480a-923a-cfe2ee99be9f", "migrations_dir": "migrations" }],
   // Cloudflare Images (binding): gambar disajikan dalam AVIF/WebP dengan ukuran responsif (?w=…). Tanpa binding = berkas asli.
   // Perlu mengaktifkan Images di dashboard Cloudflare (kuota gratis: 5.000 transformasi unik/bulan; hasilnya di-cache).
   "images": { "binding": "IMAGES" },
