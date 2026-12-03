@@ -8,7 +8,7 @@ Dokumen ini = **Tahap 0 (audit & baseline)** + panduan setup tahap yang sudah di
 |---|---|---|
 | 0 Audit & baseline | ✅ | Bagian "Audit" di bawah |
 | 1 Fondasi Cloudflare | ✅ kode | D1 (`DB`), R2 (`MEDIA`), migrasi `migrations/0001_jendela_maps.sql`, rate limit collector. **Anda perlu membuat D1/R2 & mengisi `database_id`.** |
-| 2 Auth & CMS | ⚠️ sebagian | CMS + RBAC admin/editor/viewer + audit log (D1) ✅. **Better Auth BELUM** — login admin masih Supabase Auth (+MFA) lewat jembatan yang sudah ada. Lihat "Better Auth". |
+| 2 Auth & CMS | ✅ kode, perlu konfigurasi Access | CMS + RBAC aplikasi + audit log (D1) ✅. Admin memakai Cloudflare Access; Worker memverifikasi JWT Access. Konfigurasi dan pengujian: `docs/CLOUDFLARE-ACCESS.md`. |
 | 3 Data inti | ✅ | places, categories, regions, sources, media, place_history, history_media, articles + relasi |
 | 4 Publik & peta | ✅ | Semua rute PDF §9 (+ `/wilayah` indeks), SSR, MapLibre (`/peta`, peta ringkas beranda) |
 | 5 Analytics | ✅ | Collector first-party di Worker → agregat harian D1 → dasbor admin (7/30/90 hari, banding periode lalu) |
@@ -27,7 +27,7 @@ npm run d1:migrate                            # remote  (lokal: npm run d1:migra
 npm run deploy
 ```
 
-Admin: `/admin/` (akun Supabase yang sudah terdaftar di `admin_profiles`; role `admin`/`editor`/`viewer` dipakai apa adanya).
+Admin: `/admin/` (Cloudflare Access; allowlist awal `mapsjendela@gmail.com`). Semua email pada `ADMIN_EMAILS` saat ini memperoleh role aplikasi `admin`.
 `web/.env` masih memuat `VITE_TURNSTILE_SITE_KEY` dan `VITE_SITE_URL` karena `check:release` lama memeriksanya.
 
 ### Peta (MapLibre) — keputusan yang perlu Anda ambil
@@ -58,18 +58,16 @@ Tidak ada angka contoh: dasbor kosong sampai ada kunjungan nyata. Cloudflare Web
 | CRM/keuangan di admin (`Billing.tsx`, `Pipeline` di `Views.tsx`, tabel leads/deals/invoices di `TABLES`) | Supabase | Menu dan API dimatikan (404) kecuali `LEGACY_MODULES=1` |
 | Chatbot `worker/chat*.ts`, `shared/chatFaq.ts`, `Chat.tsx` | Workers AI | Nonaktif |
 | SEO lama `worker/pages.ts`, `seoPages.ts`, `katalog*`, `panduan*`, `caraKerja*` | `/jasa`, `/layanan`, `/articles`… | Nonaktif (flag) |
-| Auth admin (`adminLogin/Mfa/Refresh`, cookie HttpOnly, MFA, tab Keamanan) | Supabase Auth | **Dipertahankan** (jembatan sampai Better Auth) |
+| Auth admin (Cloudflare Access JWT, allowlist, tab Keamanan) | Cloudflare Access | **Aktif pada kode; perlu konfigurasi dua Access applications** sesuai `docs/CLOUDFLARE-ACCESS.md` |
 | Media `/media/*` (R2 + Cloudflare Images) | R2 | **Dipakai ulang** (bucket baru `jendela-maps-media`) |
 | `security.ts`, rate limit, `_headers`, check-release | — | Dipakai ulang; CSP ditambah `worker-src blob:` + origin peta |
-| Supabase (REST via `sb()`) | Auth, `admin_profiles`, log login, modul lama | Hanya dipakai untuk login admin & tab Keamanan. **Jangan putus/hapus proyek Supabase** sebelum Better Auth lulus uji |
+| Supabase (REST via `sb()`) | Modul RUtusdev lama dan integrasi lain yang masih tersisa | Tidak lagi dipakai untuk autentikasi admin. Jangan hapus secrets/proyek sampai audit seluruh modul legacy selesai |
 
 ### Setelah staging lulus — baru boleh dihapus
 `web/src/{App,Swarm,Deck,Dots,CodeRain,Chat,Catalog,Contact,Reveal,Defer,Loader*}.tsx` (cek `Loader` masih dipakai admin), `web/src/portal/`, `web/src/admin/Billing.tsx`, `worker/{customer,lifecycle,chat,chatSearch,pages,seoPages,katalogPages,panduanCloud,caraKerja,caraKerjaSvg,bookingPage,projects,pdf,mail}.ts`, `shared/{billing,plansKatalog,katalog*,seo*,chatFaq,siteFacts,formOptions,caraKerjaMeta,panduanMeta}.ts`, `supabase/migrations/*`, `web/public/{infografis,artikel,booking.js,admin/cetak.*}`, dan `CATATAN-PERUBAHAN-*.md` lama. Hapus bertahap sambil menjalankan `npm run typecheck`.
 
-## Better Auth (belum dikerjakan — alasan & rencana)
-Paket `better-auth` tidak bisa dipasang/diuji di lingkungan pembuatan perubahan ini, jadi integrasi tidak ditulis "buta". Seam sudah siap: semua endpoint CMS menerima objek `{id,email,role}` dari `auth()` di `worker/index.ts` → ganti implementasi `auth()` (dan `/api/auth/*`) dengan Better Auth + adapter D1 tanpa menyentuh `worker/jm/*`.
-Urutan aman: (1) pasang Better Auth + tabel auth di migrasi `0002`, **tanpa** endpoint registrasi publik; (2) seed akun admin lewat skrip lokal bertoken, bukan endpoint; (3) petakan role ke admin/editor/viewer; (4) rate limit login (binding `RATE_LIMITER` sudah ada); (5) uji RBAC negatif tiap role; (6) baru matikan jalur Supabase.
-MFA saat ini disediakan Supabase; di Better Auth aktifkan plugin 2FA agar `REQUIRE_MFA` tetap bermakna.
+## Cloudflare Access
+Autentikasi admin dipindahkan ke Cloudflare Access. Halaman admin dan API admin harus dilindungi sebagai dua Access applications terpisah karena website publik/SEO tetap harus terbuka. Worker memverifikasi JWT secara kriptografis dan mencocokkan email terhadap `ADMIN_EMAILS`. MFA dan sesi diatur pada policy Zero Trust. Ikuti `docs/CLOUDFLARE-ACCESS.md`; jangan hapus secrets Supabase sebelum seluruh modul lama diaudit.
 
 ## Yang sengaja berbeda / ekstensi dari PDF
 - Tabel tambahan: `place_media` (galeri), `place_sources` (sumber profil tempat), `site_settings`, `analytics_totals` (total harian terdedup), tabel dedup sementara `analytics_visitors/sessions/page_seen`.

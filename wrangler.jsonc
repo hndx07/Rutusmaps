@@ -43,10 +43,12 @@
     "ALLOWED_ORIGIN": "https://rutusmaps.mapsjendela.workers.dev", // domain sementara untuk uji
     // "1" = modul lama RUtusdev (CRM, portal pelanggan, penagihan, chatbot, leads) aktif lagi selama transisi. Bawaan: nonaktif.
     "LEGACY_MODULES": "0",
+    "ADMIN_EMAILS": "mapsjendela@gmail.com",
+    // Isi setelah membuat Access applications. CF_ACCESS_AUD boleh berisi dua AUD (admin dan API), dipisahkan koma.
+    // "CF_ACCESS_TEAM_DOMAIN": "nama-tim.cloudflareaccess.com",
+    // "CF_ACCESS_AUD": "AUD_ADMIN,AUD_API",
     // Style peta MapLibre (penyedia tile pilihan; cek lisensi, kuota, atribusi). Kosong = peta tanpa tile (penanda saja).
-    // "MAP_STYLE_URL": "https://...", "MAP_ALLOWED_ORIGINS": "https://host-tile-lain",
-    // "1" = admin WAJIB MFA. Daftarkan MFA di tab Keamanan & Log dulu (akun tanpa MFA hanya bisa membuka tab itu).
-    "REQUIRE_MFA": "1",
+    // "MAP_STYLE_URL": "https://...", "MAP_ALLOWED_ORIGINS": "https://tiles.openfreemap.org/styles/liberty",
     // "0" = Content-Security-Policy memblokir. Ubah sementara ke "1" (hanya melapor) bila ada fitur rusak setelah deploy.
     "CSP_REPORT_ONLY": "0",
     // Diagnostik sementara (/api/diag). Biarkan "0" di produksi.

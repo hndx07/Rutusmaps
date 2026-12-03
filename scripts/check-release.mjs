@@ -34,7 +34,8 @@ if ('SUPABASE_ANON_KEY' in v && placeholder(v.SUPABASE_ANON_KEY)) err('wrangler.
 if ('TURNSTILE_SITE_KEY' in v && placeholder(v.TURNSTILE_SITE_KEY)) err('wrangler.jsonc: TURNSTILE_SITE_KEY placeholder. Hapus barisnya (isi di dashboard) atau isi nilai asli.');
 if (w.keep_vars !== true) err('wrangler.jsonc: set "keep_vars": true agar variabel dari dashboard tidak terhapus setiap deploy.');
 if (w.ai?.binding !== 'AI') warn('wrangler.jsonc: binding "ai" (AI) tidak ada: chatbot hanya memakai FAQ bawaan, tanpa Workers AI.');
-if (v.REQUIRE_MFA !== '1') warn('REQUIRE_MFA bukan "1": admin belum wajib MFA.');
+if (!v.ADMIN_EMAILS) warn('ADMIN_EMAILS belum ditulis di wrangler.jsonc; pastikan variabel ini diatur pada Worker.');
+if (!v.CF_ACCESS_TEAM_DOMAIN || !v.CF_ACCESS_AUD) warn('CF_ACCESS_TEAM_DOMAIN dan CF_ACCESS_AUD harus diisi pada Worker (lihat docs/CLOUDFLARE-ACCESS.md). Tanpa keduanya, API admin fail-closed (401).');
 if (!/^https:\/\//.test(v.ALLOWED_ORIGIN || '') || /example|localhost/.test(v.ALLOWED_ORIGIN)) err('wrangler.jsonc: ALLOWED_ORIGIN harus domain final (https://...).');
 
 // Jendela Maps: D1 wajib terpasang dengan id asli; domain final wajib.
