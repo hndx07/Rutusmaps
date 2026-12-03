@@ -90,7 +90,7 @@ const authPublic = (env: Env, path: string, init: RequestInit = {}, token = '') 
 async function sendMail(env: Env, to: string, subject: string, heading: string, text: string, label: string, link: string): Promise<boolean> {
   if (!env.BREVO_API_KEY) return false;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(heading)}</h2><p>${esc(text)}</p>` +
-    `<p><a href="${esc(link)}" style="display:inline-block;background:#0369A1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(label)}</a></p>` +
+    `<p><a href="${esc(link)}" style="display:inline-block;background:#0078D7;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(label)}</a></p>` +
     `<p style="color:#666;font-size:13px">Jika tombol tidak berfungsi, salin tautan ini ke browser:<br>${esc(link)}<br>Abaikan email ini bila Anda tidak memintanya.</p></div>`;
   return brevoMail(env, { to: [to], subject, html });
 }

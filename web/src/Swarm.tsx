@@ -138,7 +138,7 @@ export default function Swarm({ hero = false }: { hero?: boolean }) {
       ctx.translate(x, y); ctx.rotate(a); const k = s / 24; ctx.scale(k, k); ctx.translate(-12, -12);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = '#fff'; ctx.fill(bottom);
-      ctx.fillStyle = hue == null ? '#4755f6' : `hsl(${hue} 95% 62%)`; ctx.fill(top);
+      ctx.fillStyle = hue == null ? '#55D555' : `hsl(${hue} 95% 62%)`; ctx.fill(top);
       ctx.restore();
     };
 

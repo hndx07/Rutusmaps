@@ -65,7 +65,7 @@ export async function runBilling(env: Env, sb: Sb): Promise<RunResult> {
     if (R.calls >= budget) { R.truncated = true; return; }
     R.calls++;
     const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto"><h2>${esc(heading)}</h2><p>${esc(text)}</p>` +
-      (label && link ? `<p><a href="${esc(link)}" style="display:inline-block;background:#0369A1;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(label)}</a></p>` : '') +
+      (label && link ? `<p><a href="${esc(link)}" style="display:inline-block;background:#0078D7;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">${esc(label)}</a></p>` : '') +
       `<p style="color:#666;font-size:13px">RUtusdev · email otomatis, jangan dibalas.</p></div>`;
     if (await sendMail(env, { to: [addr], subject, html })) R.mails++;
   };

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CONTACT, contactLinks, CONTACT_ICON, KATALOG_PDF } from '../../shared/siteFacts';
-import Dots from './Dots';
+import WorldWalk from './WorldWalk';
 import Defer from './Defer';
 import Deck from './Deck';
 import Swarm from './Swarm';
@@ -206,7 +206,7 @@ const TECH_ROTATE_MS = 2500;
 const ALL_TECH: TechItem[] = TECH_GROUPS.flatMap(g => g.items);
 function TechLogo({ item, compact = false }: { item: TechItem; compact?: boolean }) {
   return (
-    <span className={'tech-logo' + (compact ? ' compact' : '')}>
+    <span className={'tech-logo' + (compact ? ' compact' : '') + (item.color === 'FFFFFF' ? ' on-white' : '')}>
       <img src={item.src || `https://cdn.simpleicons.org/${item.slug}/${item.color}`} alt="" aria-hidden="true" loading={compact ? 'eager' : 'lazy'} decoding="async" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
       <b>{item.name}</b>
     </span>
@@ -244,8 +244,8 @@ function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: 
   useEffect(() => {
     const el = root.current!;
     if (reducedMotion()) return;
-    const body = el.querySelector<HTMLElement>('.hero-in')!, dots = el.querySelector<HTMLElement>('#dots')!;
-    const tags = el.querySelectorAll<HTMLElement>('.tag'), corners = el.querySelector<HTMLElement>('.corners')!;
+    const body = el.querySelector<HTMLElement>('.hero-in')!, globe = el.querySelector<HTMLElement>('.ww')!;
+    const corners = el.querySelector<HTMLElement>('.corners')!;
     let H = el.offsetHeight, lastHp = -1;
     const ro = new ResizeObserver(() => { H = el.offsetHeight; }); ro.observe(el);
     const off = onScrollFrame(y => {
@@ -254,10 +254,9 @@ function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: 
       lastHp = hp;
       const cs = clamp(1 - y / (H * 0.4));
       return () => {
-      // teks naik sambil mengecil & memudar; titik bergerak lebih lambat (paralaks)
+      // teks naik sambil mengecil & memudar; globe bergerak lebih lambat (paralaks)
       body.style.transform = `translate3d(0,${(-hp * 80).toFixed(1)}px,0) scale(${(1 - hp * 0.06).toFixed(3)})`; body.style.opacity = String(clamp(1 - hp * 1.25));
-      dots.style.transform = `translate3d(0,${(hp * 70).toFixed(1)}px,0)`;
-      tags.forEach((t, i) => { t.style.opacity = String(clamp(1 - hp * 2)); t.style.translate = `0 ${(-hp * (30 + i * 22)).toFixed(1)}px`; });
+      globe.style.transform = `translate3d(0,${(hp * 70).toFixed(1)}px,0)`;
       // sudut bawah membulat besar → kotak, lebih lama & lebih jelas
       corners.style.setProperty('--s', String(cs));
       };
@@ -265,10 +264,8 @@ function Hero({ h }: { h: { eyebrow?: string; headline?: string; headline_dim?: 
     return () => { ro.disconnect(); off(); };
   }, []);
   return (
-    <section className="hero" data-nav="dark" ref={root}>
-      <Dots />
-      <Swarm hero />
-      {['Website', 'CMS', 'API', 'CRM'].map((t, i) => <span key={t} className={'tag t' + (i + 1)} aria-hidden="true">{t}</span>)}
+    <section className="hero hero-globe" data-nav="light" ref={root}>
+      <WorldWalk />
       <div className="wrap hero-in">
         <p className="badge"><i className="dot" />{h.eyebrow || 'Software house & jasa pembuatan website Jawa Tengah'}</p>
         <h1><b>{h.headline || 'Kami membangun pengalaman digital'}</b><br /><span>{h.headline_dim || 'yang menggerakkan bisnis Anda.'}</span></h1>

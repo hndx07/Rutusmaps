@@ -63,7 +63,7 @@ const FOOT_CONTACT = `<ul class="foot-contact" aria-label="Kontak">${contactLink
 const MARK = '<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect class="m-top" x="9" y="5" width="6" height="6" rx="1.5"/><rect x="2" y="13" width="6" height="6" rx="1.5"/><rect x="9" y="13" width="6" height="6" rx="1.5"/><rect x="16" y="13" width="6" height="6" rx="1.5"/></svg>';
 // Ikon, manifest, dan warna tema: sama dengan index.html (sumber: logo RUtusdev). Berkas ada di web/public.
 const ICONS = `<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#4755f6"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0a0a0a"><meta name="msapplication-TileColor" content="#0a0a0a"><meta name="msapplication-config" content="/browserconfig.xml">`;
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#0078D7"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#0a0a0a"><meta name="msapplication-TileColor" content="#0a0a0a"><meta name="msapplication-config" content="/browserconfig.xml">`;
 function layout(origin: string, p: Page): Response {
   const url = origin + p.path, img = p.og ? `${origin}/media/${esc(p.og)}` : `${origin}/og-image.png`;
   const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

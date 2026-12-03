@@ -7,9 +7,9 @@
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-obsidian: #080B14;
-  --color-obsidian-panel: #10141F;
-  --color-sky: #38BDF8;
-  --color-sky-deep: #0369A1;
-  --color-sky-mid: #0284C7;
+  --color-obsidian: #104E92;
+  --color-obsidian-panel: #0C3F78;
+  --color-sky: #40BFFF;
+  --color-sky-deep: #0078D7;
+  --color-sky-mid: #3277BC;
 }
