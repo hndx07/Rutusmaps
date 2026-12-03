@@ -44,7 +44,7 @@
     // "1" = modul lama RUtusdev (CRM, portal pelanggan, penagihan, chatbot, leads) aktif lagi selama transisi. Bawaan: nonaktif.
     "LEGACY_MODULES": "0",
     // Style peta MapLibre (penyedia tile pilihan; cek lisensi, kuota, atribusi). Kosong = peta tanpa tile (penanda saja).
-    // "MAP_STYLE_URL": "https://...", "MAP_ALLOWED_ORIGINS": "https://host-tile-lain",
+    // "MAP_STYLE_URL": "https://...", "MAP_ALLOWED_ORIGINS": "https://tiles.openfreemap.org/styles/positron",
     // "1" = admin WAJIB MFA. Daftarkan MFA di tab Keamanan & Log dulu (akun tanpa MFA hanya bisa membuka tab itu).
     "REQUIRE_MFA": "1",
     // "0" = Content-Security-Policy memblokir. Ubah sementara ke "1" (hanya melapor) bila ada fitur rusak setelah deploy.
