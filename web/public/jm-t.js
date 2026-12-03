@@ -17,4 +17,27 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); else if (!sent) shown = Date.now(); });
     window.addEventListener('pagehide', flush);
   } catch (e) {}
+
+  /* Replikasi alur Hero SPA terbaru untuk hero SSR Jendela Maps. */
+  try {
+    var hero = document.querySelector('.jm-hero');
+    if (!hero || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var body = hero.querySelector('.hero-in'), globe = hero.querySelector('.jm-globe'), corners = hero.querySelector('.jm-corners');
+    if (!body || !globe || !corners) return;
+    var height = hero.offsetHeight, raf = 0, last = -1;
+    var resize = new ResizeObserver(function () { height = hero.offsetHeight; });
+    resize.observe(hero);
+    var draw = function () {
+      raf = 0;
+      var y = window.scrollY || 0, p = Math.max(0, Math.min(1, y / (height * .55)));
+      if (p === last) return;
+      last = p;
+      body.style.transform = 'translate3d(0,' + (-p * 80).toFixed(1) + 'px) scale(' + (1 - p * .06).toFixed(3) + ')';
+      body.style.opacity = String(Math.max(0, Math.min(1, 1 - p * 1.25)));
+      globe.style.transform = 'translate3d(0,' + (p * 70).toFixed(1) + 'px,0)';
+      corners.style.setProperty('--cut', (28 * Math.max(0, Math.min(1, 1 - y / (height * .4)))).toFixed(1) + 'px');
+    };
+    window.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(draw); }, { passive: true });
+    draw();
+  } catch (e) {}
 })();
