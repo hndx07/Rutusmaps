@@ -8,9 +8,21 @@ const read = p => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8
 const errors = [], warns = [];
 const err = m => errors.push(m), warn = m => warns.push(m);
 
-// wrangler.jsonc (komentar baris dibuang sebelum parse)
+// wrangler.jsonc: hapus komentar di luar string dan trailing comma sebelum parse.
+const parseJsonc = source => {
+  let out = '', quote = false, escaped = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i], n = source[i + 1];
+    if (quote) { out += c; if (escaped) escaped = false; else if (c === '\\') escaped = true; else if (c === '"') quote = false; continue; }
+    if (c === '"') { quote = true; out += c; continue; }
+    if (c === '/' && n === '/') { while (i < source.length && source[i] !== '\n') i++; out += '\n'; continue; }
+    if (c === '/' && n === '*') { i += 2; while (i < source.length && !(source[i] === '*' && source[i + 1] === '/')) i++; i++; continue; }
+    out += c;
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+};
 let w = {};
-try { w = JSON.parse(read('wrangler.jsonc').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n')); }
+try { w = JSON.parse(parseJsonc(read('wrangler.jsonc'))); }
 catch (e) { err('wrangler.jsonc tidak bisa dibaca: ' + e.message); }
 const v = w.vars || {};
 const placeholder = s => !s || /GANTI/i.test(String(s));
@@ -36,8 +48,9 @@ for (const n of ['RATE_LIMITER', 'RATE_LIMITER_ADMIN', 'RATE_LIMITER_CHAT']) if 
 
 // web/.env
 const env = Object.fromEntries(read('web/.env').split('\n').filter(l => /^\w+=/.test(l)).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim()]));
-if (placeholder(env.VITE_TURNSTILE_SITE_KEY)) err('web/.env: VITE_TURNSTILE_SITE_KEY belum diisi.');
-else if ('TURNSTILE_SITE_KEY' in v && env.VITE_TURNSTILE_SITE_KEY !== v.TURNSTILE_SITE_KEY) err('Site key Turnstile di web/.env berbeda dengan wrangler.jsonc (TURNSTILE_SITE_KEY).');
+// Turnstile sekarang diambil dari /api/public/config saat runtime. Jangan paksa
+// kunci build-time karena kunci publik dapat berbeda antar environment.
+if (env.VITE_TURNSTILE_SITE_KEY && 'TURNSTILE_SITE_KEY' in v && env.VITE_TURNSTILE_SITE_KEY !== v.TURNSTILE_SITE_KEY) err('Site key Turnstile di web/.env berbeda dengan wrangler.jsonc (TURNSTILE_SITE_KEY).');
 if (/example|localhost/.test(env.VITE_SITE_URL || '') || !env.VITE_SITE_URL) err('web/.env: VITE_SITE_URL belum diisi.');
 
 // Sisa admin lama di public/ akan menimpa admin React saat build
@@ -56,7 +69,14 @@ const BAD = [/6280000000000/, /Nama Klien/, /12\+\s*(?:<|Proyek|proyek)/, /Cepat
     for (const re of BAD) if (re.test(t)) err(`${rel}: masih ada placeholder/konten contoh (${re.source}).`);
   }
 })('web');
-(function walk(d) { for (const f of readdirSync(join(root, d))) { const t = read(join(d, f)); for (const re of BAD) if (re.test(t)) err(`${join(d, f)}: placeholder (${re.source}).`); } })('worker');
+(function walk(d) {
+  for (const f of readdirSync(join(root, d))) {
+    const rel = join(d, f), st = statSync(join(root, rel));
+    if (st.isDirectory()) { if (!['node_modules', 'dist', '.git', '.wrangler'].includes(f)) walk(rel); continue; }
+    const t = read(rel);
+    for (const re of BAD) if (re.test(t)) err(`${rel}: placeholder (${re.source}).`);
+  }
+})('worker');
 
 // Peringatan (tidak menggagalkan)
 if (v.CF_BEACON_TOKEN && !env.VITE_CF_BEACON_TOKEN) warn('Token Web Analytics belum lengkap: isi CF_BEACON_TOKEN (wrangler.jsonc) dan VITE_CF_BEACON_TOKEN (web/.env).');

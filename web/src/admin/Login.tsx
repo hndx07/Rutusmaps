@@ -4,6 +4,7 @@ import { setSession, errMsg } from './api';
 import { Icon } from './icons';
 
 const siteKey = window.CFG?.TURNSTILE_SITE_KEY && !/^GANTI/i.test(window.CFG.TURNSTILE_SITE_KEY) ? window.CFG.TURNSTILE_SITE_KEY : '';
+type AuthResponse = Record<string, any> & { access_token?: string };
 
 // Satu kartu, dua tab (gaya Muhiba): "Masuk" = email + kata sandi (+ Turnstile, lalu kode MFA bila akun memakainya);
 // "Daftar" = hanya informasi: akun dibuat terpusat oleh administrator, hubungi lewat email / WhatsApp.
@@ -24,7 +25,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
 
   async function post(url: string, body: unknown) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    return { r, d: (await r.json().catch(() => ({}))) as Record<string, any> };
+    return { r, d: (await r.json().catch(() => ({}))) as AuthResponse };
   }
 
   async function submitCred(e: FormEvent) {
@@ -39,7 +40,9 @@ export default function Login({ onDone }: { onDone: () => void }) {
       if (!r.ok) { setErr(d.error === 'captcha' ? 'Verifikasi keamanan gagal atau kedaluwarsa. Ulangi verifikasi.' : r.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : r.status === 502 ? 'Layanan autentikasi sedang bermasalah. Coba lagi.' : 'Email atau password salah.'); return; }
       setPw('');
       if (d.mfa_required) { setMfa({ token: d.mfa_token, factor: d.factor_id }); setCode(''); return; }
-      setSession(d); onDone();
+      const accessToken = d.access_token;
+      if (!accessToken) { setErr('Respons autentikasi tidak valid. Coba lagi.'); return; }
+      setSession({ access_token: accessToken }); onDone();
     } catch (x) { cap.reset(); setErr(errMsg(x)); } finally { setBusy(false); }
   }
 
@@ -48,7 +51,9 @@ export default function Login({ onDone }: { onDone: () => void }) {
     try {
       const { r, d } = await post('/api/auth/mfa', { token: mfa.token, factor_id: mfa.factor, code });
       if (!r.ok) { setErr(r.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : 'Kode salah atau kedaluwarsa.'); setCode(''); return; }
-      setSession(d); onDone();
+      const accessToken = d.access_token;
+      if (!accessToken) { setErr('Respons autentikasi tidak valid. Coba lagi.'); return; }
+      setSession({ access_token: accessToken }); onDone();
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
   }
 

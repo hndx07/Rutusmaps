@@ -3,7 +3,6 @@ import { ADMIN_SESSION_DAYS } from '../../../shared/session';
 declare global {
   interface Window {
     CFG: { TURNSTILE_SITE_KEY: string };
-    turnstile?: { render(el: HTMLElement, o: { sitekey: string; theme?: string }): string; getResponse(id?: string): string; reset(id?: string): void };
   }
 }
 
