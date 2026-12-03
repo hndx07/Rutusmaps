@@ -7,7 +7,7 @@ export type Ctx = { env: JmEnv; origin: string; path: string; settings: Record<s
 type Crumb = [string, string?];
 export type Page = {
   title: string; desc?: string; canonical?: string; image?: string; imageAlt?: string; noindex?: boolean; type?: 'website' | 'article';
-  ld?: unknown[]; body: string; map?: boolean; crumbs?: Crumb[]; status?: number; active?: string; extraHead?: string;
+  ld?: unknown[]; body: string; map?: boolean; globe?: boolean; crumbs?: Crumb[]; status?: number; active?: string; extraHead?: string;
 };
 
 const NAV: [string, string, string][] = [['/', 'Beranda', 'home'], ['/peta', 'Peta', 'peta'], ['/tempat', 'Tempat', 'tempat'], ['/destinasi', 'Destinasi', 'destinasi'], ['/sejarah', 'Sejarah', 'sejarah'], ['/tempat-unik', 'Tempat Unik', 'unik'], ['/artikel', 'Artikel', 'artikel']];
@@ -45,12 +45,12 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
+<link rel="stylesheet" href="/jm.css?v=3">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
   const bc = crumbs.length > 1 ? `<nav class="bc" aria-label="Jejak halaman">${crumbs.map(([n, u], i) => (u && i < crumbs.length - 1 ? `<a href="${u}">${esc(n)}</a>` : `<span aria-current="page">${esc(n)}</span>`)).join('<i>›</i>')}</nav>` : '';
   const beacon = c.env.CF_BEACON_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: c.env.CF_BEACON_TOKEN }))}'></script>` : '';
-  return `${head}<body><a class="skip" href="#isi">Lewati ke konten</a>
+  return `${head}<body${p.active === 'home' ? ' class="home"' : ''}><a class="skip" href="#isi">Lewati ke konten</a>
 <header class="hd"><div class="wrap hd-in"><a class="brand" href="/" aria-label="${name} — Beranda"><img src="/logo-mark.svg" width="36" height="36" alt=""><span>Jendela<b>-maps</b></span></a>
 <details class="mn"><summary aria-label="Menu"><span></span></summary><nav class="nv" aria-label="Utama">${nav}</nav></details>
 <form class="sr" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat di Nusantara…" aria-label="Cari tempat" maxlength="80" autocomplete="off"><button aria-label="Cari">⌕</button></form></div></header>
@@ -59,7 +59,7 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/sitemap.xml">Peta situs</a>${site.contact_email ? `<a href="mailto:${esc(site.contact_email)}">Hubungi kami</a>` : ''}</nav></div>
 <div class="wrap cp">© ${new Date().getUTCFullYear()} ${name}. Konten historis dan dokumentasi bersumber dan dikurasi oleh tim editorial.</div></footer>
-<script src="/jm-t.js" defer></script>${beacon}${p.map ? '<script type="module" src="/jm-map.js"></script>' : ''}</body></html>`;
+<script src="/jm-t.js" defer></script>${beacon}${p.map ? '<script type="module" src="/jm-map.js"></script>' : ''}${p.globe ? '<script type="module" src="/jm-globe.js"></script>' : ''}${p.globe ? '<script src="/jm-fx.js" defer></script>' : ''}</body></html>`;
 }
 
 // ---------- potongan umum ----------
@@ -90,17 +90,16 @@ export function home(c: Ctx, d: { featured: PlaceCard[]; articles: ArticleCard[]
     .map(([n, l]) => `<li><b>${Number(n).toLocaleString('id-ID')}</b><span>${l}</span></li>`).join('');
   const tiles = [['/peta', s.tile_1_title || 'Peta interaktif', s.tile_1_desc || 'Eksplorasi seluruh Nusantara'], ['/sejarah', s.tile_2_title || 'Warisan sejarah', s.tile_2_desc || 'Telusuri jejak masa lalu'], ['/tempat', s.tile_3_title || 'Dokumentasi tahunan', s.tile_3_desc || 'Lihat perubahan dari tahun ke tahun'], ['/destinasi', s.tile_4_title || 'Destinasi wisata', s.tile_4_desc || 'Temukan tempat terbaik']]
     .map(([h, t, x]) => `<a class="tile" href="${h}"><b>${esc(t)}</b><span>${esc(x)}</span></a>`).join('');
-  const body = `<section class="hero jm-hero"><div class="jm-globe" data-jm-globe aria-hidden="true"></div><div class="wrap hero-in"><h1>${esc(s.hero_title || BRAND.name)}</h1><p class="lead">${esc(s.hero_subtitle || BRAND.tagline)}</p>
+  const body = `<section class="hero"><div class="hero-ww" id="jm-globe" aria-hidden="true"></div><div class="wrap hero-in"><h1>${esc(s.hero_title || BRAND.name)}</h1><p class="lead">${esc(s.hero_subtitle || BRAND.tagline)}</p>
 <p class="sub">${esc(s.hero_intro || 'Jelajahi destinasi wisata, warisan sejarah, budaya, dan tempat unik di Indonesia, lengkap dengan dokumentasi perubahan dari tahun ke tahun.')}</p>
-<form class="hs-form" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat, kota, atau cerita…" aria-label="Cari tempat" maxlength="80"><button>Cari</button></form>
-<div class="cta"><a class="btn" href="/peta">Jelajahi Peta</a><a class="btn alt" href="/tempat">Lihat Semua Tempat →</a></div>${stats ? `<ul class="stats">${stats}</ul>` : ''}</div><i class="jm-corners" aria-hidden="true"></i></section>
+<div class="cta"><a class="btn" href="/peta">Jelajahi Peta</a><a class="btn alt" href="/tempat">Lihat Semua Tempat →</a></div>${stats ? `<ul class="stats">${stats}</ul>` : ''}</div><i class="corners bottom" aria-hidden="true"></i></section>
 <div class="wrap"><div class="tiles">${tiles}</div>
 ${d.cats.some(x => x.n) ? `<section class="sec"><h2>${esc(s.categories_title || 'Jelajahi menurut kategori')}</h2><div class="chips big">${d.cats.filter(x => x.n).map(x => `<a class="chip" href="/tempat?kategori=${x.slug}">${esc(x.name)} <small>${x.n}</small></a>`).join('')}</div></section>` : ''}
 ${d.mappable ? `<section class="sec"><div class="sec-h"><h2>${esc(s.map_title || 'Peta Nusantara')}</h2><a href="/peta">Buka peta penuh →</a></div>${mapBox(c, { compact: true })}</section>` : ''}
 <section class="sec"><div class="sec-h"><h2>${esc(s.featured_title || 'Tempat pilihan')}</h2><a href="/tempat">Semua tempat →</a></div>${d.featured.length ? `<div class="grid">${d.featured.map(placeCard).join('')}</div>` : empty('Belum ada tempat yang diterbitkan.')}</section>
 ${d.history.length ? `<section class="sec"><div class="sec-h"><h2>${esc(s.history_title || 'Dokumentasi perubahan terbaru')}</h2></div><div class="hl">${d.history.map(h => `<a class="hi" href="/tempat/${h.place_slug}/riwayat">${h.photo ? img(h.photo, h.photo_alt, { sizes: '120px' }) : '<span class="ph"></span>'}<span><small>${esc(docDateLabel(h.documented_at, h.date_precision, h.year))} · ${esc(CHANGE_LABEL[h.change_type] || '')}</small><b>${esc(h.title)}</b><em>${esc(h.place_title)}</em></span></a>`).join('')}</div></section>` : ''}
 ${d.articles.length ? `<section class="sec"><div class="sec-h"><h2>${esc(s.articles_title || 'Artikel terbaru')}</h2><a href="/artikel">Semua artikel →</a></div><div class="grid">${d.articles.map(articleCard).join('')}</div></section>` : ''}</div>`;
-  return { title: BRAND.name, desc: s.description || BRAND.description, active: 'home', body, map: d.mappable, canonical: '/', extraHead: '<script type="module" src="/jm-globe.js"></script>',
+  return { title: BRAND.name, desc: s.description || BRAND.description, active: 'home', body, map: d.mappable, globe: true, canonical: '/',
     ld: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: c.origin, description: BRAND.description, inLanguage: 'id', potentialAction: { '@type': 'SearchAction', target: `${c.origin}/tempat?q={search_term_string}`, 'query-input': 'required name=search_term_string' } },
       { '@context': 'https://schema.org', '@type': 'Organization', name: BRAND.name, url: c.origin, logo: `${c.origin}/android-chrome-512x512.png` }] };
 }

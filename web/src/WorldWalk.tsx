@@ -158,7 +158,7 @@ const WALKERS: { kind: Kind; skin: string; gap: number; cad: number }[] = [
   { kind: 'kid', skin: SKIN[3], gap: 1.8, cad: 8 }, { kind: 'photo', skin: SKIN[2], gap: 2.9, cad: 5.7 },
 ];
 
-export default function WorldWalk() {
+export default function WorldWalk({ clouds = true, labels = true }: { clouds?: boolean; labels?: boolean } = {}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current!, g = cv.getContext('2d');
@@ -267,7 +267,7 @@ export default function WorldWalk() {
       c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.4; c.beginPath(); c.arc(cx, cy, R - .7, 0, TAU); c.stroke();
 
       // awan mengitari bola
-      for (const k of CLOUDS) {
+      for (const k of clouds ? CLOUDS : []) {
         const a = k.a + t * k.v, rr = R * k.f, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
         if (x < -40 || x > w + 40 || y < 60 || y > h) continue;
         cloud(x, y, S * 1.25 * k.sz, .97);
@@ -289,7 +289,7 @@ export default function WorldWalk() {
       qs.sort((p, q) => q.z - p.z);
       // satu label saja yang aktif: tempat terdekat dengan arah "atas-kiri" busur
       let best = -1, bd = 9;
-      for (const q of qs) { const d = Math.abs(Math.atan2(Math.sin(q.ang + 2.0), Math.cos(q.ang + 2.0))); if (d < bd && q.al > .6 && q.x > 20 && q.x < w - 40 && q.y > 140 && q.y < h - 30) { bd = d; best = q.i; } }
+      if (labels) for (const q of qs) { const d = Math.abs(Math.atan2(Math.sin(q.ang + 2.0), Math.cos(q.ang + 2.0))); if (d < bd && q.al > .6 && q.x > 20 && q.x < w - 40 && q.y > 140 && q.y < h - 30) { bd = d; best = q.i; } }
       PL.forEach((o, i) => { o.label += ((i === best ? 1 : 0) - o.label) * .08; });
       for (const q of qs) {
         if (q.x < -60 || q.x > w + 60 || q.y < 20 || q.y > h + 80) continue;
@@ -309,7 +309,7 @@ export default function WorldWalk() {
         walker(c, wk.kind, t * wk.cad + i * 1.7, wk.skin); c.restore();
       });
       // label tempat
-      for (const q of qs) {
+      if (labels) for (const q of qs) {
         const o = PL[q.i];
         if (o.label < .03 || q.x < 10 || q.x > w - 10) continue;
         const hgt = 46 * S * 1.25 * q.k + 14, lx = q.x + q.ux * hgt, ly = q.y + q.uy * hgt;

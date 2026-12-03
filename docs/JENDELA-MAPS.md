@@ -53,7 +53,7 @@ Tidak ada angka contoh: dasbor kosong sampai ada kunjungan nyata. Cloudflare Web
 ## Audit (Tahap 0) — modul RUtusdev lama
 | Area | Isi | Perlakuan sekarang |
 |---|---|---|
-| Frontend publik `web/src/App.tsx` dst. (landing agensi, Swarm, Deck, CodeRain, Chat, Catalog, Contact) | SPA React | **Tidak lagi dilayani** (`/` kini SSR Jendela Maps). File masih ada, belum dihapus |
+| Frontend publik `web/src/App.tsx` dst. (landing agensi, Swarm, Deck, CodeRain, Chat, Catalog, Contact) | SPA React | **Tidak lagi dilayani** (`/` kini SSR Jendela Maps). File masih ada, belum dihapus. **Pengecualian:** `WorldWalk.tsx` + `scroll.ts` dipakai beranda lewat `web/src/jm-globe.tsx` (keluar sebagai `/jm-globe.js`), jangan dihapus |
 | Portal pelanggan `web/src/portal/*`, `worker/customer.ts`, `lifecycle.ts`, `shared/billing.ts`, migrasi `supabase/migrations/*` | Penagihan/langganan | Nonaktif (`LEGACY_MODULES=0`): rute `/portal`, `/api/customer`, `/api/usage`, cron penagihan |
 | CRM/keuangan di admin (`Billing.tsx`, `Pipeline` di `Views.tsx`, tabel leads/deals/invoices di `TABLES`) | Supabase | Menu dan API dimatikan (404) kecuali `LEGACY_MODULES=1` |
 | Chatbot `worker/chat*.ts`, `shared/chatFaq.ts`, `Chat.tsx` | Workers AI | Nonaktif |
