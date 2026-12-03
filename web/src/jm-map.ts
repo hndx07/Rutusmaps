@@ -18,9 +18,9 @@ if (el) {
     let data: FeatureCollection;
     try { const r = await fetch('/api/jm/map' + (q.toString() ? '?' + q : '')); if (!r.ok) throw new Error(String(r.status)); data = await r.json(); } catch { return; }
     map.addSource('places', { type: 'geojson', data, cluster: true, clusterMaxZoom: 11, clusterRadius: 50 });
-    map.addLayer({ id: 'clusters', type: 'circle', source: 'places', filter: ['has', 'point_count'], paint: { 'circle-color': '#0e9f5a', 'circle-opacity': 0.88, 'circle-radius': ['step', ['get', 'point_count'], 16, 10, 22, 50, 28], 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
+    map.addLayer({ id: 'clusters', type: 'circle', source: 'places', filter: ['has', 'point_count'], paint: { 'circle-color': '#0078D7', 'circle-opacity': 0.88, 'circle-radius': ['step', ['get', 'point_count'], 16, 10, 22, 50, 28], 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } });
     map.addLayer({ id: 'cluster-count', type: 'symbol', source: 'places', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] }, paint: { 'text-color': '#fff' } });
-    map.addLayer({ id: 'point', type: 'circle', source: 'places', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#0b5d33', 'circle-radius': 7, 'circle-stroke-width': 2.5, 'circle-stroke-color': '#fff' } });
+    map.addLayer({ id: 'point', type: 'circle', source: 'places', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#104E92', 'circle-radius': 7, 'circle-stroke-width': 2.5, 'circle-stroke-color': '#fff' } });
     const feats = data.features as Feature<Point>[];
     if (feats.length) {
       const b = new maplibregl.LngLatBounds(); feats.forEach(f => b.extend(f.geometry.coordinates as [number, number]));

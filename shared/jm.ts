@@ -4,7 +4,7 @@ export const BRAND = {
   tagline: 'Membuka jendela untuk mengenal Nusantara.',
   principle: 'Jelajahi tempatnya, pahami ceritanya, dokumentasikan perubahannya.',
   description: 'Platform eksplorasi geografis, ensiklopedia tempat, dan dokumentasi perubahan Nusantara dari tahun ke tahun.',
-  color: '#0e9f5a',
+  color: '#0078D7',
 } as const;
 
 export const STATUSES = ['draft', 'review', 'published', 'archived'] as const;
