@@ -40,7 +40,7 @@
 //     SUPABASE_URL, SUPABASE_ANON_KEY, NOTIFY_TO, SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET, RESEND_API_KEY, NOTIFY_WEBHOOK_URL, CF_API_TOKEN.
 //  3) TURNSTILE_SITE_KEY (publik) cukup di dashboard sebagai variabel biasa; dilindungi keep_vars.
 "vars": {
-"ALLOWED_ORIGIN": "https://jendela-maps.com", // domain sementara untuk uji
+"ALLOWED_ORIGIN": "https://jendela-maps.com", // domain produksi (harus sama persis dengan Origin browser, tanpa garis miring akhir)
 // "1" = modul lama RUtusdev (CRM, portal pelanggan, penagihan, chatbot, leads) aktif lagi selama transisi. Bawaan: nonaktif.
 "LEGACY_MODULES": "0",
 // Style peta MapLibre menggunakan OpenFreeMap (tanpa API key).
@@ -51,6 +51,6 @@
 // "0" = Content-Security-Policy memblokir. Ubah sementara ke "1" (hanya melapor) bila ada fitur rusak setelah deploy.
 "CSP_REPORT_ONLY": "0",
 // Diagnostik sementara (/api/diag). Biarkan "0" di produksi.
-"DIAG": "1"
+"DIAG": "0"
 }
 }

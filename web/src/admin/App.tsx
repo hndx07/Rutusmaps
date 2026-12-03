@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, getToken, hasSession, signOut, setOnExpire, errMsg } from './api';
+import { api, signOut, setOnExpire, errMsg } from './api';
 import { T, GRP, L } from './meta';
-import Login from './Login';
 import Crud from './Crud';
 import Dashboard from './Dashboard';
 import Analytics from './Analytics';
@@ -12,23 +11,21 @@ import type { Can, Me } from './types';
 import { LogoLoader } from '../Loader';
 
 export default function App() {
-  const [authed, setAuthed] = useState(hasSession());
-  const [me, setMe] = useState<Me | null>(null), [tab, setTab] = useState('ringkasan'), [err, setErr] = useState(''), [drawer, setDrawer] = useState(false);
+  const [me, setMe] = useState<Me | null>(null), [tab, setTab] = useState('ringkasan'), [err, setErr] = useState(''), [drawer, setDrawer] = useState(false), [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => { signOut(); setMe(null); setAuthed(false); }, []);
-  useEffect(() => { setOnExpire(() => { setMe(null); setAuthed(false); }); }, []);
+  const logout = useCallback(() => { signOut(); }, []);
+  useEffect(() => { setOnExpire(() => { setMe(null); setErr('Sesi Cloudflare Access tidak aktif. Muat ulang halaman untuk autentikasi ulang.'); }); }, []);
 
   const load = useCallback(async () => {
-    try { setMe(await api<Me>('security/me')); setErr(''); } catch (e) { if (getToken()) setErr(errMsg(e)); }
+    setLoading(true);
+    try { setMe(await api<Me>('security/me')); setErr(''); } catch (e) { setMe(null); setErr(errMsg(e)); } finally { setLoading(false); }
   }, []);
-  useEffect(() => { if (authed) load(); }, [authed, load]);
+  useEffect(() => { void load(); }, [load]);
 
-  if (!authed) return <Login onDone={() => setAuthed(true)} />;
-  if (!me) return <main className="solo">{err ? <p className="err">{err}</p> : <LogoLoader mode="screen" size={120} />}{err && <button className="g" onClick={logout}>Keluar</button>}</main>;
+  if (!me) return <main className="solo">{loading ? <LogoLoader mode="screen" size={120} /> : <><p className="err">{err || 'Akses admin belum terverifikasi.'}</p><button className="g" onClick={() => location.reload()}>Coba lagi / Login ulang</button><button className="g" onClick={logout}>Keluar dari Cloudflare Access</button></>}</main>;
 
   const can: Can = (g, l) => (me.perm?.[g] || '').includes(l);
-  const mustMfa = !!me.mfa?.required && !me.mfa.enabled; // server hanya mengizinkan tab Keamanan sampai MFA aktif
-  const allowed = (k: string) => (mustMfa ? k === 'keamanan' : k === 'keamanan' ? true : k === 'ringkasan' ? can('jm', 'r') : can(GRP[k], 'r'));
+  const allowed = (k: string) => k === 'keamanan' ? true : k === 'ringkasan' ? can('jm', 'r') : can(GRP[k], 'r');
   const cur = allowed(tab) ? tab : Object.keys(T).find(allowed) || 'keamanan';
   const t = T[cur];
   const go = (k: string) => { setTab(k); setDrawer(false); window.scrollTo(0, 0); };
@@ -77,7 +74,6 @@ export default function App() {
         )}
         <main>
           <div className="wrap">
-            {mustMfa && <p className="banner">Akun ini wajib memakai verifikasi 2 langkah. Aktifkan MFA di bawah untuk membuka menu lainnya.</p>}
             {t.dash ? <Dashboard can={can} onNav={go} />
               : t.security ? <Security me={me} can={can} onChanged={load} onLogout={logout} />
               : t.analytics ? <Analytics />

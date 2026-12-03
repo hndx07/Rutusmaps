@@ -1,4 +1,4 @@
-import { ADMIN_SESSION_DAYS } from '../shared/session';
+import { verifyAccessRequest } from './access';
 import { pages } from './pages';
 import { SERVICE_LABELS, SERVICE_VALUES } from '../shared/formOptions';
 import { buildPdf } from './pdf';
@@ -34,7 +34,7 @@ export interface Env {
   IMAGES?: { input(s: ReadableStream): { transform(o: { width?: number; fit?: string }): { output(o: { format: string; quality?: number }): Promise<{ response(): Response }> } } };
   // Siklus langganan (worker/lifecycle.ts): rahasia penerima pemakaian (min. 24 karakter) + pengaturan cron (semua opsional, ada nilai bawaan)
   USAGE_INGEST_SECRET?: string; BILLING_GRACE_DAYS?: string; BILLING_EXPIRE_DAYS?: string; BILLING_RENEW_LEAD_DAYS?: string; BILLING_MAX_CALLS?: string;
-  REQUIRE_MFA?: string; // "1" = admin wajib MFA (akun tanpa MFA hanya bisa membuka tab Keamanan untuk mengaktifkannya)
+  CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string; ADMIN_EMAILS?: string;
   DIAG?: string; // "1" = aktifkan /api/diag (diagnostik sementara, tanpa membocorkan kunci)
   CSP_REPORT_ONLY?: string; // "1" = CSP hanya dilaporkan (tidak memblokir); selain itu/tidak diset = diberlakukan
   CF_API_TOKEN?: string; CF_ZONE_ID?: string; // opsional: purge cache konten publik di seluruh lokasi Cloudflare setelah admin menyimpan
@@ -111,23 +111,6 @@ const json = (d: unknown, s = 200, h: Record<string,string> = {}) =>
   new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...h } });
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-// ---------- Cookie refresh token admin ----------
-// Refresh token TIDAK pernah dikirim ke JavaScript: disimpan di cookie HttpOnly + Secure + SameSite=Strict (Path=/api).
-// Nilai cookie "<waktu login ms>.<refresh token>"; masa sesi mutlak ADMIN_SESSION_DAYS sejak login (rotasi token tidak memperpanjangnya).
-const RT_COOKIE = 'rt', SESSION_MAX_MS = ADMIN_SESSION_DAYS * 864e5;
-const COOKIE_ATTR = 'Path=/api; HttpOnly; Secure; SameSite=Strict';
-const readRt = (req: Request): { t0: number; token: string } | null => {
-  const c = (req.headers.get('Cookie') || '').split(/;\s*/).find(x => x.startsWith(RT_COOKIE + '='));
-  const m = /^(\d{10,14})\.([A-Za-z0-9_-]{6,400})$/.exec(c ? c.slice(RT_COOKIE.length + 1) : '');
-  return m ? { t0: Number(m[1]), token: m[2] } : null;
-};
-const liveT0 = (req: Request): number => { const c = readRt(req); return c && Date.now() - c.t0 < SESSION_MAX_MS ? c.t0 : Date.now(); };
-const setRt = (token: string, t0: number) => `${RT_COOKIE}=${t0}.${token}; Max-Age=${Math.max(0, Math.floor((t0 + SESSION_MAX_MS - Date.now()) / 1000))}; ${COOKIE_ATTR}`;
-const CLEAR_RT = `${RT_COOKIE}=; Max-Age=0; ${COOKIE_ATTR}`;
-const sessionJson = (d: { access_token: string; refresh_token?: string | null; expires_in: number }, t0: number) =>
-  json({ access_token: d.access_token, expires_in: d.expires_in }, 200, d.refresh_token ? { 'Set-Cookie': setRt(d.refresh_token, t0) } : {});
-
-
 // Kunci JWT lama (eyJ…) dikirim sebagai apikey + Bearer; kunci format baru (sb_secret_… / sb_publishable_…) hanya lewat header apikey.
 const keyHdr = (k: string): Record<string, string> => (k.startsWith('eyJ') ? { apikey: k, Authorization: `Bearer ${k}` } : { apikey: k });
 const sb = (env: Env, path: string, init: RequestInit = {}) =>
@@ -173,27 +156,23 @@ const can = (role: string, group: string, lv: Level) => (PERM[role]?.[group] || 
 const LEVEL: Record<string, Level> = { GET: 'r', POST: 'w', PUT: 'w', PATCH: 'w', DELETE: 'd' };
 const VERB: Record<string, string> = { GET: 'read', POST: 'create', PUT: 'update', PATCH: 'update', DELETE: 'delete' };
 
-type Factor = { id: string; status: string; factor_type: string; friendly_name?: string; created_at?: string };
-type Me = { id: string; role: string; email: string; name: string; lastSignIn: string | null; token: string; aal: string; mfa: boolean; factors: Factor[] };
-// Verifikasi token ke Supabase Auth, lalu ambil peran dari admin_profiles
+type Me = { id: string; role: string; email: string; name: string; lastSignIn: string | null; token: string; aal: string; mfa: boolean };
+// Identitas admin berasal dari Cloudflare Access. JWT diverifikasi dengan JWKS,
+// issuer, audience, expiry, dan allowlist email. Tidak ada fallback ke Supabase Auth.
 async function auth(req: Request, env: Env): Promise<Me | null> {
-  const t = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  if (!t) return null;
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${t}` } });
-  if (!r.ok) return null;
-  const u = (await r.json()) as { id?: string; email?: string; last_sign_in_at?: string; factors?: Factor[] };
-  if (!u.id || !UUID.test(u.id)) return null;
-  // MFA: bila akun punya faktor TOTP terverifikasi, hanya token aal2 (sudah memasukkan kode) yang diterima. Token aal1 ditolak.
-  const factors = (u.factors || []).filter(f => f && typeof f.id === 'string');
-  const mfa = factors.some(f => f.status === 'verified');
-  const aal = jwtMeta(t).aal || 'aal1';
-  if (mfa && aal !== 'aal2') return null;
-  const p = (await sb(env, `admin_profiles?user_id=eq.${u.id}&select=role,display_name`).then(x => x.json())) as { role: string; display_name: string | null }[];
-  return Array.isArray(p) && p[0]
-    ? { id: u.id, role: String(p[0].role || ''), email: u.email || '', name: p[0].display_name || '', lastSignIn: u.last_sign_in_at || null, token: t, aal, mfa, factors }
-    : null;
+  const verified = await verifyAccessRequest(req, env);
+  if (!verified) return null;
+  const { claims, email } = verified;
+  const subject = typeof claims.sub === 'string' && claims.sub ? claims.sub : email;
+  return {
+    id: `cf-access:${subject}`,
+    role: 'admin', email, name: email.split('@')[0],
+    lastSignIn: typeof claims.iat === 'number' ? new Date(claims.iat * 1000).toISOString() : null,
+    token: req.headers.get('Cf-Access-Jwt-Assertion') || '',
+    aal: 'cloudflare-access', mfa: true,
+  };
 }
-// Klaim JWT yang sudah diverifikasi Supabase; hanya untuk ditampilkan (kapan sesi terbit/habis).
+// Metadata waktu dari JWT Cloudflare Access yang sudah diverifikasi oleh auth().
 function jwtMeta(t: string): { iat?: number; exp?: number; session_id?: string; aal?: string } {
   try { const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return { iat: p.iat, exp: p.exp, session_id: p.session_id, aal: typeof p.aal === 'string' ? p.aal : undefined }; } catch { return {}; }
 }
@@ -203,83 +182,6 @@ const reqIp = (req: Request) => req.headers.get('CF-Connecting-IP') || 'unknown'
 const log = (env: Env, req: Request, actor: string | null, action: string, entity: string, id?: string, result: 'success' | 'failure' | 'denied' = 'success', detail?: string) =>
   sb(env, 'activity_logs', { method: 'POST', body: JSON.stringify({ actor_id: actor, action, entity, entity_id: id ?? null, result,
     ip: reqIp(req).slice(0, 64), user_agent: (req.headers.get('User-Agent') || '').slice(0, 300) || null, detail: detail ? detail.slice(0, 300) : null }) }).catch(e => console.error('log', e));
-
-// Login admin lewat Worker supaya percobaan berhasil/gagal tercatat lengkap dengan IP & perangkat.
-async function adminLogin(req: Request, env: Env): Promise<Response> {
-  const origin = req.headers.get('Origin');
-  if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
-  if (await overLimit(env.RATE_LIMITER, reqIp(req), 'login', 8)) return json({ error: 'rate_limited' }, 429);
-  const raw = await req.text();
-  if (raw.length > 4000) return json({ error: 'too_large' }, 413);
-  let b: Record<string, unknown>;
-  try { b = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
-  const email = clean(b.email, 150).toLowerCase(), password = typeof b.password === 'string' ? b.password.slice(0, 200) : '', captcha = clean(b.captcha, 2048);
-  if (!email || !password) return json({ error: 'invalid' }, 422);
-  // Wajib ada token Turnstile; keabsahannya diperiksa Supabase (token sekali pakai, jadi tidak diverifikasi dua kali di sini).
-  if (!captcha) return json({ error: 'captcha' }, 400);
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, { method: 'POST',
-    headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, gotrue_meta_security: { captcha_token: captcha } }) });
-  const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string }; error_code?: string };
-  const uid = d.user?.id && UUID.test(d.user.id) ? d.user.id : null;
-  if (d.error_code === 'captcha_failed') { await log(env, req, null, 'login', 'auth', undefined, 'denied', 'captcha ditolak'); return json({ error: 'captcha' }, 400); }
-  if (!r.ok || !d.access_token || !uid) {
-    await log(env, req, null, 'login', 'auth', undefined, 'failure', email);
-    return r.status === 429 ? json({ error: 'rate_limited' }, 429) : json({ error: 'invalid' }, 401);
-  }
-  const pr = await sb(env, `admin_profiles?user_id=eq.${uid}&select=role`);
-  const p = (pr.ok ? await pr.json().catch(() => null) : null) as { role: string }[] | null;
-  // Pencarian profil gagal (mis. SUPABASE_SERVICE_ROLE_KEY salah) = masalah konfigurasi server, bukan kredensial salah.
-  if (!Array.isArray(p)) { console.error('login: admin_profiles gagal', pr.status); return json({ error: 'auth' }, 502); }
-  if (!p[0] || !PERM[p[0].role]) {
-    await log(env, req, uid, 'login', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal');
-    return json({ error: 'invalid' }, 401); // pesan sama dengan kredensial salah agar tidak membocorkan akun
-  }
-  // Akun dengan MFA: token dari kata sandi baru aal1 dan ditolak oleh API admin. Browser harus menyelesaikan kode TOTP di /api/auth/mfa.
-  const fs = await verifiedFactors(env, d.access_token);
-  if (fs === null) return json({ error: 'auth' }, 502);
-  if (fs.length) return json({ mfa_required: true, factor_id: fs[0], mfa_token: d.access_token });
-  await log(env, req, uid, 'login', 'auth', undefined, 'success', `role=${p[0].role}`);
-  return sessionJson({ access_token: d.access_token, refresh_token: d.refresh_token, expires_in: d.expires_in ?? 3600 }, Date.now());
-}
-
-const authApi = (env: Env, path: string, token: string, init: RequestInit = {}) =>
-  fetch(`${env.SUPABASE_URL}/auth/v1/${path}`, { ...init, headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } });
-// ID faktor TOTP terverifikasi milik pemilik token. null = tidak bisa dipastikan (gagal tertutup).
-async function verifiedFactors(env: Env, token: string): Promise<string[] | null> {
-  const r = await authApi(env, 'user', token).catch(() => null);
-  if (!r || !r.ok) return null;
-  const u = (await r.json().catch(() => ({}))) as { factors?: Factor[] };
-  return (u.factors || []).filter(f => f.status === 'verified' && f.factor_type === 'totp' && UUID.test(String(f.id))).map(f => f.id);
-}
-// Tantang + verifikasi kode TOTP di Supabase. Berhasil → sesi baru level aal2.
-async function mfaVerify(env: Env, token: string, factor: string, code: string): Promise<{ access_token: string; refresh_token: string | null; expires_in: number; uid: string } | null> {
-  const c = await authApi(env, `factors/${factor}/challenge`, token, { method: 'POST', body: '{}' }).catch(() => null);
-  const ch = c && c.ok ? ((await c.json().catch(() => ({}))) as { id?: string }) : {};
-  if (!ch.id) return null;
-  const v = await authApi(env, `factors/${factor}/verify`, token, { method: 'POST', body: JSON.stringify({ challenge_id: ch.id, code }) }).catch(() => null);
-  if (!v || !v.ok) return null;
-  const d = (await v.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
-  return d.access_token && d.user?.id && UUID.test(d.user.id) ? { access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600, uid: d.user.id } : null;
-}
-// Langkah 2 login: kode TOTP. Menukar token aal1 dengan token aal2.
-async function adminMfa(req: Request, env: Env): Promise<Response> {
-  const origin = req.headers.get('Origin');
-  if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
-  if (await overLimit(env.RATE_LIMITER, reqIp(req), 'mfa', 8)) return json({ error: 'rate_limited' }, 429);
-  const raw = await req.text();
-  if (raw.length > 6000) return json({ error: 'too_large' }, 413);
-  let b: Record<string, unknown>;
-  try { b = JSON.parse(raw); } catch { return json({ error: 'bad_json' }, 400); }
-  const token = clean(b.token, 4096), factor = clean(b.factor_id, 64), code = clean(b.code, 12).replace(/\s/g, '');
-  if (!token || !UUID.test(factor) || !/^\d{6}$/.test(code)) return json({ error: 'invalid' }, 422);
-  const res = await mfaVerify(env, token, factor, code);
-  if (!res) { await log(env, req, null, 'mfa', 'auth', undefined, 'failure', 'kode MFA salah / kedaluwarsa'); return json({ error: 'invalid' }, 401); }
-  const p = (await sb(env, `admin_profiles?user_id=eq.${res.uid}&select=role`).then(x => x.json())) as { role: string }[];
-  if (!Array.isArray(p) || !p[0] || !PERM[p[0].role]) { await log(env, req, res.uid, 'mfa', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401); }
-  await log(env, req, res.uid, 'login', 'auth', undefined, 'success', `role=${p[0].role} mfa`);
-  return sessionJson(res, Date.now());
-}
 
 function pick(cfg: Cfg, body: Record<string, unknown>) {
   const o: Record<string, unknown> = {};
@@ -329,77 +231,13 @@ async function syncProject(env: Env, projectId: string, body: Record<string, unk
 }
 
 // Halaman Keamanan: profil & sesi sendiri (semua peran); daftar admin dan log lengkap (hanya yang boleh membaca log).
-async function security(req: Request, env: Env, me: Me, what?: string, sub?: string): Promise<Response> {
-  const rows = async (path: string) => { const r = await sb(env, path); const d = r.ok ? await r.json() : []; return Array.isArray(d) ? (d as any[]) : []; };
-  if (what === 'me' && req.method === 'GET') {
-    const j = jwtMeta(me.token);
-    const logins = await rows(`activity_logs?actor_id=eq.${me.id}&action=eq.login&result=eq.success&select=created_at,ip,user_agent&order=created_at.desc&limit=5`);
-    return json({ id: me.id, email: me.email, name: me.name, role: me.role, perm: PERM[me.role], last_sign_in_at: me.lastSignIn,
-      mfa: { enabled: me.mfa, required: env.REQUIRE_MFA === '1', aal: me.aal },
-      session: { issued_at: j.iat ? new Date(j.iat * 1000).toISOString() : null, expires_at: j.exp ? new Date(j.exp * 1000).toISOString() : null,
-        ip: reqIp(req), user_agent: (req.headers.get('User-Agent') || '').slice(0, 300) }, recent_logins: logins });
-  }
-  if (what === 'mfa') {
-    const totp = me.factors.filter(f => f.factor_type === 'totp');
-    if (req.method === 'GET' && !sub) return json({ enabled: me.mfa, required: env.REQUIRE_MFA === '1', aal: me.aal,
-      factors: totp.map(f => ({ id: f.id, status: f.status, name: f.friendly_name || '', created_at: f.created_at || null })) });
-    if (req.method === 'POST' && sub === 'enroll') {
-      if (me.mfa) return json({ error: 'already', detail: 'MFA sudah aktif. Nonaktifkan dulu bila ingin mendaftarkan ulang.' }, 409);
-      for (const f of totp.filter(x => x.status !== 'verified')) await authApi(env, `factors/${f.id}`, me.token, { method: 'DELETE' }).catch(() => null); // sisa pendaftaran yang tidak selesai
-      const r = await authApi(env, 'factors', me.token, { method: 'POST', body: JSON.stringify({ factor_type: 'totp', issuer: 'RUtusdev', friendly_name: `RUtusdev ${Date.now().toString(36)}` }) });
-      const d = (await r.json().catch(() => ({}))) as { id?: string; totp?: { qr_code?: string; secret?: string } };
-      if (!r.ok || !d.id) { await log(env, req, me.id, 'mfa_enroll', 'auth', undefined, 'failure', `auth ${r.status}`); return json({ error: 'auth', detail: 'MFA belum bisa diaktifkan. Pastikan MFA TOTP aktif di Supabase → Authentication → Sign In / Providers.' }, 502); }
-      await log(env, req, me.id, 'mfa_enroll', 'auth');
-      return json({ factor_id: d.id, qr: d.totp?.qr_code || '', secret: d.totp?.secret || '' });
-    }
-    if (req.method === 'POST' && sub === 'verify') {
-      if (await overLimit(env.RATE_LIMITER, reqIp(req), 'mfa', 8)) return json({ error: 'rate_limited' }, 429);
-      let b: Record<string, unknown>;
-      try { b = JSON.parse(await req.text()); } catch { return json({ error: 'bad_json' }, 400); }
-      const factor = clean(b.factor_id, 64), code = clean(b.code, 12).replace(/\s/g, '');
-      if (!UUID.test(factor) || !totp.some(f => f.id === factor) || !/^\d{6}$/.test(code)) return json({ error: 'invalid' }, 422);
-      const res = await mfaVerify(env, me.token, factor, code);
-      if (!res) { await log(env, req, me.id, 'mfa', 'auth', undefined, 'failure', 'kode MFA salah saat pengaktifan'); return json({ error: 'invalid' }, 401); }
-      await log(env, req, me.id, 'mfa_enable', 'auth');
-      return sessionJson(res, liveT0(req)); // aktivasi MFA di tengah sesi: waktu login awal dipertahankan
-    }
-    if (req.method === 'DELETE' && sub && UUID.test(sub)) {
-      if (env.REQUIRE_MFA === '1') return json({ error: 'forbidden', detail: 'MFA diwajibkan (REQUIRE_MFA=1). Ubah dulu pengaturan itu bila memang ingin menonaktifkan.' }, 403);
-      if (!totp.some(f => f.id === sub)) return json({ error: 'not_found' }, 404);
-      const r = await authApi(env, `factors/${sub}`, me.token, { method: 'DELETE' });
-      await log(env, req, me.id, 'mfa_disable', 'auth', undefined, r.ok ? 'success' : 'failure', r.ok ? undefined : `auth ${r.status}`);
-      return r.ok ? json({ ok: true }) : json({ error: 'auth' }, 502);
-    }
-    return json({ error: 'method' }, 405);
-  }
-  if (what === 'logout-all' && req.method === 'POST') {
-    // Cabut semua refresh token akun ini di Supabase (semua perangkat, termasuk yang sedang dipakai).
-    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=global`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${me.token}` } });
-    await log(env, req, me.id, 'logout_all', 'auth', undefined, r.ok ? 'success' : 'failure', r.ok ? undefined : `auth ${r.status}`);
-    return r.ok ? json({ ok: true }, 200, { 'Set-Cookie': CLEAR_RT }) : json({ error: 'auth' }, 502);
-  }
-  if (what === 'admins' || what === 'logs') {
-    if (!can(me.role, 'logs', 'r')) {
-      await log(env, req, me.id, 'read', `security/${what}`, undefined, 'denied', `role=${me.role}`);
-      return json({ error: 'forbidden', detail: 'Peran Anda tidak boleh melihat data ini.' }, 403);
-    }
-    if (req.method !== 'GET') return json({ error: 'method' }, 405);
-    if (what === 'admins') {
-      const profiles = await rows('admin_profiles?select=user_id,display_name,role,created_at&order=created_at.asc&limit=100');
-      // Tiap admin dicari langsung: daftar pengguna Auth kini juga berisi pelanggan portal sehingga 200 pertama bisa tidak memuat admin.
-      const found = await Promise.all(profiles.filter(p => UUID.test(p.user_id)).map(p => fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${p.user_id}`, { headers: keyHdr(env.SUPABASE_SERVICE_ROLE_KEY) })
-        .then(r => (r.ok ? r.json() : null)).catch(() => null) as Promise<any>));
-      const byId = new Map(found.filter(Boolean).map((u: any) => [u.id, u]));
-      return json(profiles.map(p => ({ user_id: p.user_id, name: p.display_name || '', role: p.role, created_at: p.created_at,
-        email: byId.get(p.user_id)?.email || '', last_sign_in_at: byId.get(p.user_id)?.last_sign_in_at || null })));
-    }
-    const u = new URL(req.url), res = u.searchParams.get('result') || '';
-    const flt = ['success', 'failure', 'denied'].includes(res) ? `&result=eq.${res}` : '';
-    if (u.searchParams.has('page')) { const x = await fetchRows(env, u, `activity_logs?select=*&order=created_at.desc${flt}`); return x.ok ? rowsRes(x) : json({ error: 'db' }, 500); }
-    const limit = Math.max(1, Math.min(200, Number(u.searchParams.get('limit')) || 100));
-    return json(await rows(`activity_logs?select=*&order=created_at.desc&limit=${limit}${flt}`));
-  }
-  return json({ error: 'not_found' }, 404);
+async function security(req: Request, _env: Env, me: Me, what?: string): Promise<Response> {
+  if (what !== 'me' || req.method !== 'GET') return json({ error: 'not_found' }, 404);
+  const j = jwtMeta(me.token);
+  return json({ id: me.id, email: me.email, name: me.name, role: me.role, perm: PERM[me.role], last_sign_in_at: me.lastSignIn,
+    mfa: { enabled: true, required: true, aal: 'cloudflare-access' },
+    session: { issued_at: j.iat ? new Date(j.iat * 1000).toISOString() : null, expires_at: j.exp ? new Date(j.exp * 1000).toISOString() : null,
+      ip: reqIp(req), user_agent: (req.headers.get('User-Agent') || '').slice(0, 300) }, recent_logins: [] });
 }
 
 // GET /api/admin/pdf/<proposal|invoice>/<uuid> → berkas PDF. Hak akses mengikuti penawaran/faktur (finance, baca).
@@ -463,35 +301,6 @@ async function backfillSlugs(env: Env, tables: string[]): Promise<void> {
   }
   await caches.default.delete(new Request(env.ALLOWED_ORIGIN + '/api/public/content')).catch(() => false);
 }
-// Perpanjang sesi admin tanpa kata sandi: token akses tetap singkat (±1 jam), refresh token Supabase berotasi tiap dipakai.
-// Batas total sesi 7 hari dijaga klien (web/src/admin/api.ts) dan idealnya juga di Supabase → Authentication → Sessions → Time-box. Peran admin diperiksa ulang tiap perpanjangan.
-// Keluar: hapus cookie refresh dan (bila token akses dikirim) cabut sesi ini di Supabase. Selalu berhasil dari sisi pelanggan.
-async function adminLogout(req: Request, env: Env): Promise<Response> {
-  const origin = req.headers.get('Origin');
-  if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
-  const at = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  if (at && at.length < 4096) await fetch(`${env.SUPABASE_URL}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${at}` } }).catch(() => null);
-  return json({ ok: true }, 200, { 'Set-Cookie': CLEAR_RT });
-}
-
-async function adminRefresh(req: Request, env: Env): Promise<Response> {
-  const origin = req.headers.get('Origin');
-  if (origin && origin !== (env.ALLOWED_ORIGIN || new URL(req.url).origin)) return json({ error: 'forbidden' }, 403);
-  if (await overLimit(env.RATE_LIMITER_ADMIN, reqIp(req), 'refresh', 60)) return json({ error: 'rate_limited' }, 429);
-  const ck = readRt(req);
-  if (!ck) return json({ error: 'invalid' }, 401);
-  if (Date.now() - ck.t0 >= SESSION_MAX_MS) return json({ error: 'invalid' }, 401, { 'Set-Cookie': CLEAR_RT }); // masa sesi habis
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: env.SUPABASE_ANON_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: ck.token }) });
-  const d = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string } };
-  const uid = d.user?.id && UUID.test(d.user.id) ? d.user.id : null;
-  if (!r.ok || !d.access_token || !uid) return r.status === 429 ? json({ error: 'rate_limited' }, 429) : r.status >= 500 ? json({ error: 'auth' }, 502) : json({ error: 'invalid' }, 401, { 'Set-Cookie': CLEAR_RT });
-  const pr = await sb(env, `admin_profiles?user_id=eq.${uid}&select=role`);
-  const p = (pr.ok ? await pr.json().catch(() => null) : null) as { role: string }[] | null;
-  if (!Array.isArray(p)) return json({ error: 'auth' }, 502);
-  if (!p[0] || !PERM[p[0].role]) { await log(env, req, uid, 'refresh', 'auth', undefined, 'denied', 'bukan admin / peran tidak dikenal'); return json({ error: 'invalid' }, 401, { 'Set-Cookie': CLEAR_RT }); }
-  return json({ access_token: d.access_token, refresh_token: d.refresh_token ?? null, expires_in: d.expires_in ?? 3600 });
-}
-
 async function admin(req: Request, env: Env, parts: string[], ctx: ExecutionContext): Promise<Response> {
   const res = await adminHandle(req, env, parts);
   if (req.method !== 'GET' && res.ok && PUBLIC_TABLES.has(parts[0] || '')) ctx.waitUntil(purgePublic(req, env));
@@ -507,7 +316,7 @@ async function adminHandle(req: Request, env: Env, parts: string[]): Promise<Res
   const me = await auth(req, env);
   if (!me) {
     // Hanya token yang dikirim tetapi tidak valid yang dicatat (tanpa token = kunjungan biasa, bukan serangan).
-    if (req.headers.get('Authorization')) await log(env, req, null, 'access', 'admin', undefined, 'failure', 'token tidak valid');
+    if (req.headers.get('Cf-Access-Jwt-Assertion') || req.headers.get('Authorization')) await log(env, req, null, 'access', 'admin', undefined, 'failure', 'identitas Access tidak valid');
     return json({ error: 'unauthorized' }, 401);
   }
   if (!PERM[me.role]) {
@@ -515,8 +324,7 @@ async function adminHandle(req: Request, env: Env, parts: string[]): Promise<Res
     return json({ error: 'forbidden', detail: 'Peran akun ini tidak dikenal.' }, 403);
   }
   const [table, id, action] = parts;
-  // MFA wajib (REQUIRE_MFA=1): akun yang belum mengaktifkan MFA hanya boleh membuka tab Keamanan untuk mendaftarkannya.
-  if (env.REQUIRE_MFA === '1' && !me.mfa && table !== 'security') return json({ error: 'forbidden', detail: 'Aktifkan MFA dulu di tab Keamanan & Log.' }, 403);
+  // MFA diwajibkan oleh policy Cloudflare Access.
   if (table === 'security') return security(req, env, me, id, action);
   if (table === 'pdf') return legacyOn(env) ? pdfExport(req, env, me, id, action) : json({ error: 'not_found' }, 404);
   const grp = GROUP[table];
@@ -834,10 +642,10 @@ const handler = {
         if (pathname === '/api/diag' && req.method === 'GET' && env.DIAG === '1') return diag(env);
         if (pathname === '/api/leads' && legacyOn(env)) return req.method === 'POST' ? handleLead(req, env, ctx) : json({ error: 'method' }, 405);
       }
-      if (pathname === '/api/auth/refresh') return req.method === 'POST' ? adminRefresh(req, env) : json({ error: 'method' }, 405);
-      if (pathname === '/api/auth/logout') return req.method === 'POST' ? adminLogout(req, env) : json({ error: 'method' }, 405);
-      if (pathname === '/api/auth/login') return req.method === 'POST' ? adminLogin(req, env) : json({ error: 'method' }, 405);
-      if (pathname === '/api/auth/mfa') return req.method === 'POST' ? adminMfa(req, env) : json({ error: 'method' }, 405);
+      if (pathname === '/api/auth/refresh') return json({ error: 'auth_migrated', detail: 'Autentikasi admin sekarang dikelola Cloudflare Access.' }, 410);
+      if (pathname === '/api/auth/logout') return json({ error: 'auth_migrated', detail: 'Autentikasi admin sekarang dikelola Cloudflare Access.' }, 410);
+      if (pathname === '/api/auth/login') return json({ error: 'auth_migrated', detail: 'Autentikasi admin sekarang dikelola Cloudflare Access.' }, 410);
+      if (pathname === '/api/auth/mfa') return json({ error: 'auth_migrated', detail: 'Autentikasi admin sekarang dikelola Cloudflare Access.' }, 410);
       if (pathname === '/api/usage/ingest' && legacyOn(env)) return req.method === 'POST' ? usageIngest(req, env, billingDeps) : json({ error: 'method' }, 405);
       if (pathname.startsWith('/api/customer/') && legacyOn(env)) return customerApi(req, env, pathname.slice(14).split('/').filter(Boolean), billingDeps);
       if (pathname.startsWith('/api/admin/')) return admin(req, env, pathname.slice(11).split('/').filter(Boolean), ctx);

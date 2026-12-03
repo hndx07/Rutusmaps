@@ -6,9 +6,9 @@ Struktur:
 - `supabase/schema.sql` → tabel `leads`, `activity_logs` + RLS
 
 ## Admin CMS
-- Dashboard: `/admin/` (login Supabase Auth; hanya user yang ada di `admin_profiles`).
-- `SUPABASE_URL` + **anon** key (bukan service-role) cukup diisi sekali di `wrangler.jsonc`; Worker menyajikan `/admin/config.js` otomatis.
-- Buat user di Supabase → Authentication, lalu jalankan insert `admin_profiles` (ada di akhir schema.sql).
+- Dashboard: `/admin/` (autentikasi Cloudflare Access; allowlist email di `ADMIN_EMAILS`).
+- Lindungi path `/admin*` dan `/api/admin*` dengan dua Access applications. Worker memverifikasi JWT Access pada setiap API admin.
+- Konfigurasi `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, dan `ADMIN_EMAILS`; panduan lengkap ada di `docs/CLOUDFLARE-ACCESS.md`.
 - Buat bucket R2: `npx wrangler r2 bucket create rutusdev-media`.
 - Konten terbit muncul di situs publik segera: cache konten publik dibuang otomatis saat admin menyimpan (lihat "Cache, MFA, gambar, paginasi").
 
