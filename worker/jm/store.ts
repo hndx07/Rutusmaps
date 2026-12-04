@@ -143,6 +143,33 @@ export const getArticle = (db: D1Database, slug: string) => db.prepare(`SELECT $
 export const articlePlaces = async (db: D1Database, articleId: string): Promise<PlaceCard[]> => attachCats(db, (await db.prepare(
   `SELECT ${CARD_COLS} ${CARD_FROM} JOIN article_places ap ON ap.place_id=p.id WHERE ap.article_id=? AND p.status='published' ORDER BY p.title`).bind(articleId).all<any>()).results);
 
+// Artikel terkait: tempat yang sama (bobot 3) + jenis yang sama (bobot 1), lalu yang terbaru. Selalu diisi agar ada tautan internal.
+export async function relatedArticles(db: D1Database, a: { id: string; article_type: string }, n = 3): Promise<ArticleCard[]> {
+  const { results } = await db.prepare(`SELECT ${ART_COLS},
+      ((SELECT COUNT(*) FROM article_places x JOIN article_places y ON y.place_id=x.place_id WHERE x.article_id=?1 AND y.article_id=a.id)*3 + (a.article_type=?2)) AS score
+    ${ART_FROM} WHERE a.status='published' AND a.id<>?1 ORDER BY score DESC, a.published_at DESC LIMIT ?3`).bind(a.id, a.article_type, n).all<ArticleCard>();
+  return results;
+}
+// Artikel sebelum (lebih lama) dan sesudah (lebih baru) menurut urutan terbit.
+export async function adjacentArticles(db: D1Database, a: { id: string; published_at: string | null }): Promise<{ prev: ArticleCard | null; next: ArticleCard | null }> {
+  if (!a.published_at) return { prev: null, next: null };
+  const q = (cmp: '<' | '>', dir: 'DESC' | 'ASC') => db.prepare(`SELECT ${ART_COLS} ${ART_FROM} WHERE a.status='published' AND (a.published_at ${cmp} ?1 OR (a.published_at=?1 AND a.id ${cmp} ?2)) ORDER BY a.published_at ${dir}, a.id ${dir} LIMIT 1`).bind(a.published_at, a.id).first<ArticleCard>();
+  const [prev, next] = await Promise.all([q('<', 'DESC'), q('>', 'ASC')]);
+  return { prev: prev || null, next: next || null };
+}
+// Ukuran, teks alternatif, keterangan, dan kredit gambar yang disisipkan di isi artikel (kunci uploads/… atau demo/…).
+export type MediaInfo = { width: number | null; height: number | null; alt_text: string | null; caption: string | null; credit: string | null };
+export async function mediaInfo(db: D1Database, keys: string[]): Promise<Map<string, MediaInfo>> {
+  const out = new Map<string, MediaInfo>(); const ks = keys.slice(0, 60);
+  if (!ks.length) return out;
+  const { results } = await db.prepare(`SELECT r2_key,width,height,alt_text,caption,credit FROM media WHERE r2_key IN (${ph(ks.length)})`).bind(...ks).all<any>();
+  for (const r of results) out.set(r.r2_key, r);
+  return out;
+}
+// Umpan RSS/Atom: artikel terbit terbaru lengkap dengan isi.
+export const feedArticles = async (db: D1Database, n = 30) => (await db.prepare(
+  `SELECT ${ART_COLS},a.body,a.updated_at ${ART_FROM} WHERE a.status='published' ORDER BY a.published_at DESC, a.created_at DESC LIMIT ?`).bind(n).all<any>()).results;
+
 export async function siteCounts(db: D1Database): Promise<{ places: number; history: number; regions: number }> {
   const r = await db.prepare(`SELECT
     (SELECT COUNT(*) FROM places WHERE status='published') AS places,

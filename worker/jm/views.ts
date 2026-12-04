@@ -1,13 +1,15 @@
 // Templat HTML halaman publik (SSR). Semua teks dari database di-escape; konten Markdown lewat md() yang aman.
 import { ARTICLE_LABEL, BRAND, CATEGORY_GROUPS, CHANGE_LABEL, REGION_LABEL, SOURCE_LABEL, TOURIST_SLUGS, docDateLabel } from '../../shared/jm';
-import { esc, md, plain, type JmEnv } from './util';
-import type { ArticleCard, CatRow, HistoryEntry, PlaceCard, PlaceFull, RegionRow } from './store';
+import { esc, md, plain, renderMd, wordCount, type JmEnv, type MdHeading } from './util';
+import { placeAds, type AdCfg } from './ads';
+import type { ArticleCard, CatRow, HistoryEntry, MediaInfo, PlaceCard, PlaceFull, RegionRow } from './store';
 
-export type Ctx = { env: JmEnv; origin: string; path: string; settings: Record<string, Record<string, string>> };
+export type Ctx = { env: JmEnv; origin: string; path: string; settings: Record<string, Record<string, string>>; ads?: AdCfg | null; nonce?: string };
 type Crumb = [string, string?];
 export type Page = {
   title: string; desc?: string; canonical?: string; image?: string; imageAlt?: string; noindex?: boolean; type?: 'website' | 'article';
   ld?: unknown[]; body: string; map?: boolean; globe?: boolean; crumbs?: Crumb[]; status?: number; active?: string; extraHead?: string;
+  adSlots?: number; // jumlah slot iklan yang dirender di halaman ini (memicu CSP ketat + nonce di public.ts)
 };
 
 const NAV: [string, string, string][] = [['/', 'Beranda', 'home'], ['/peta', 'Peta', 'peta'], ['/tempat', 'Tempat', 'tempat'], ['/destinasi', 'Destinasi', 'destinasi'], ['/sejarah', 'Sejarah', 'sejarah'], ['/tempat-unik', 'Tempat Unik', 'unik'], ['/artikel', 'Artikel', 'artikel']];
@@ -45,11 +47,14 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=6">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
+<link rel="stylesheet" href="/jm.css?v=7">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
   const bc = crumbs.length > 1 ? `<nav class="bc" aria-label="Jejak halaman">${crumbs.map(([n, u], i) => (u && i < crumbs.length - 1 ? `<a href="${u}">${esc(n)}</a>` : `<span aria-current="page">${esc(n)}</span>`)).join('<i>›</i>')}</nav>` : '';
-  const beacon = c.env.CF_BEACON_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: c.env.CF_BEACON_TOKEN }))}'></script>` : '';
+  const nn = c.nonce ? ` nonce="${esc(c.nonce)}"` : '';
+  const beacon = c.env.CF_BEACON_TOKEN ? `<script defer${nn} src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: c.env.CF_BEACON_TOKEN }))}'></script>` : '';
+  const adsJs = c.ads ? `<script src="/jm-ads.js" defer${nn} data-client="${esc(c.ads.client)}"></script>` : '';
   return `${head}<body${p.active === 'home' ? ' class="home"' : ''}><a class="skip" href="#isi">Lewati ke konten</a>
 <header class="hd"><div class="wrap hd-in"><a class="brand" href="/" aria-label="${name} — Beranda"><img src="/logo-mark.svg" width="36" height="36" alt=""><span>Jendela<b>-maps</b></span></a>
 <input type="checkbox" id="mn-t" class="mn-t" aria-label="Buka menu" aria-controls="nv"><label class="mn-b" for="mn-t" aria-hidden="true"><span></span></label>
@@ -58,9 +63,9 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <main id="isi">${p.body.startsWith('<section class="hero"') ? '' : `<div class="wrap">${bc}</div>`}${p.body}</main>
 <footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}</div>
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
-<nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/sitemap.xml">Peta situs</a>${site.contact_email ? `<a href="mailto:${esc(site.contact_email)}">Hubungi kami</a>` : ''}</nav></div>
+<nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a><a href="/kebijakan-privasi">Kebijakan Privasi</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}${site.contact_email ? `<a href="mailto:${esc(site.contact_email)}">Hubungi kami</a>` : ''}</nav></div>
 <div class="wrap cp">© ${new Date().getUTCFullYear()} ${name}. Konten historis dan dokumentasi bersumber dan dikurasi oleh tim editorial.</div></footer>
-<script src="/jm-t.js" defer></script>${beacon}${p.map ? '<script type="module" src="/jm-map.js"></script>' : ''}${p.globe ? '<script type="module" src="/jm-globe.js"></script>' : ''}${p.globe ? '<script src="/jm-fx.js" defer></script>' : ''}</body></html>`;
+<script src="/jm-t.js" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js" defer${nn}></script>` : ''}</body></html>`;
 }
 
 // ---------- potongan umum ----------
@@ -204,17 +209,85 @@ export function articlesIndex(c: Ctx, d: { list: { rows: ArticleCard[]; total: n
 ${d.list.rows.length ? `<div class="grid">${d.list.rows.map(articleCard).join('')}</div>` : empty('Belum ada artikel yang diterbitkan.')}${pager('/artikel', { jenis: d.type }, d.list.page, d.list.total, d.list.per)}</div>`;
   return { title: 'Artikel' + (d.list.page > 1 ? ` (halaman ${d.list.page})` : ''), desc: 'Artikel sejarah, cerita lokal, ulasan, dan panduan tentang tempat-tempat di Nusantara.', active: 'artikel', body, crumbs: [['Artikel']], canonical: '/artikel' + qs({ jenis: d.type, page: d.list.page > 1 ? d.list.page : undefined }) };
 }
-export function articleDetail(c: Ctx, d: { a: any; places: PlaceCard[] }): Page {
+const READ_WPM = 200;
+export const readMinutes = (words: number) => Math.max(1, Math.round(words / READ_WPM));
+function toc(hs: MdHeading[]): string {
+  const items = hs.filter(h => h.level < 4); if (items.length < 3) return '';
+  let html = '', open = false, sub = false;
+  for (const h of items) {
+    const a = `<a href="#${h.id}">${esc(h.text)}</a>`;
+    if (h.level === 3 && open) { if (!sub) { html += '<ol>'; sub = true; } html += `<li>${a}</li>`; }
+    else { if (sub) { html += '</ol>'; sub = false; } if (open) html += '</li>'; html += `<li>${a}`; open = true; }
+  }
+  if (sub) html += '</ol>'; if (open) html += '</li>';
+  return `<nav class="toc" aria-label="Daftar isi"><details open><summary>Daftar isi</summary><ol>${html}</ol></details></nav>`;
+}
+const pnLink = (a: ArticleCard | null, dir: 'prev' | 'next') => a
+  ? `<a class="${dir === 'prev' ? 'pv' : 'nx'}" rel="${dir}" href="/artikel/${a.slug}"><small>${dir === 'prev' ? '← Artikel sebelumnya' : 'Artikel berikutnya →'}</small><b>${esc(a.title)}</b></a>` : '<span></span>';
+
+export function articleDetail(c: Ctx, d: { a: any; places: PlaceCard[]; related: ArticleCard[]; prev: ArticleCard | null; next: ArticleCard | null; media: Map<string, MediaInfo> }): Page {
   const { a } = d, url = `/artikel/${a.slug}`;
-  const body = `<article class="wrap art"><header><div class="chips"><span class="chip">${esc(ARTICLE_LABEL[a.article_type] || a.article_type)}</span></div><h1>${esc(a.title)}</h1><p class="dim">${a.published_at ? dateId(a.published_at) : ''}${a.author_name ? ` · ${esc(a.author_name)}` : ''}</p></header>
+  // Gambar di dalam isi: responsif (srcset), berukuran tetap (tanpa layout shift), dengan alt, keterangan, dan kredit dari menu Media.
+  const image = (key: string, alt: string, cap: string) => {
+    const m = d.media.get(key), text = [cap || m?.caption, m?.credit && `Foto: ${m.credit}`].filter(Boolean).join(' · ');
+    return `<figure class="pf">${img(key, alt || m?.alt_text, { w: m?.width, h: m?.height, sizes: '(min-width:900px) 760px, 100vw' })}${text ? `<figcaption>${esc(text)}</figcaption>` : ''}</figure>`;
+  };
+  const doc = renderMd(a.body, { image }), words = doc.words || wordCount(a.body), mins = readMinutes(words);
+  const ads = placeAds(doc.blocks, words, c.ads || null);
+  const pub = a.published_at as string | null, upd = a.updated_at as string | null;
+  const edited = pub && upd && Date.parse(upd) - Date.parse(pub) > 864e5 ? dateId(upd) : '';
+  const meta = [pub ? `<time datetime="${esc(pub)}">${dateId(pub)}</time>` : '', esc(a.author_name || 'Tim Editorial'), `±${mins} menit baca`, edited ? `Diperbarui ${edited}` : ''].filter(Boolean).join(' · ');
+  const body = `<article class="wrap art"><header><div class="chips"><span class="chip">${esc(ARTICLE_LABEL[a.article_type] || a.article_type)}</span></div><h1>${esc(a.title)}</h1><p class="dim meta">${meta}</p></header>
 ${a.cover_key ? `<figure class="cover">${img(a.cover_key, a.cover_alt, { w: a.cover_w, h: a.cover_h, sizes: '(min-width:1100px) 900px, 100vw', eager: true })}${a.cover_credit ? `<figcaption>Foto: ${esc(a.cover_credit)}</figcaption>` : ''}</figure>` : ''}
-${a.excerpt ? `<p class="lead2">${esc(a.excerpt)}</p>` : ''}<div class="prose">${md(a.body)}</div>
-${d.places.length ? `<section class="sec"><h2>Tempat dalam artikel ini</h2><div class="grid">${d.places.map(placeCard).join('')}</div></section>` : ''}</article>`;
-  return { title: a.seo_title || a.title, desc: a.seo_description || a.excerpt || plain(a.body), active: 'artikel', body, type: 'article', canonical: url, crumbs: [['Artikel', '/artikel'], [a.title]],
+${a.excerpt ? `<p class="lead2">${esc(a.excerpt)}</p>` : ''}${toc(doc.headings)}<div class="prose">${ads.html}</div>
+${d.places.length ? `<section class="sec"><h2>Tempat dalam artikel ini</h2><div class="grid">${d.places.map(placeCard).join('')}</div></section>` : ''}
+${d.prev || d.next ? `<nav class="pn" aria-label="Artikel sebelum dan sesudah">${pnLink(d.prev, 'prev')}${pnLink(d.next, 'next')}</nav>` : ''}
+${d.related.length ? `<section class="sec"><h2>Artikel terkait</h2><div class="grid">${d.related.map(articleCard).join('')}</div></section>` : ''}</article>`;
+  const section = ARTICLE_LABEL[a.article_type] || a.article_type;
+  const extraHead = `${pub ? `<meta property="article:published_time" content="${esc(pub)}">` : ''}${upd ? `<meta property="article:modified_time" content="${esc(upd)}">` : ''}<meta property="article:section" content="${esc(section)}">`;
+  return { title: a.seo_title || a.title, desc: a.seo_description || a.excerpt || plain(a.body), active: 'artikel', body, type: 'article', canonical: url, crumbs: [['Artikel', '/artikel'], [a.title]], extraHead, adSlots: ads.slots,
     image: a.cover_key ? ogImg(c, a.cover_key) : undefined, imageAlt: a.cover_alt || undefined,
-    ld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.excerpt || undefined, datePublished: a.published_at || undefined, dateModified: a.updated_at, inLanguage: 'id',
-      ...(a.author_name ? { author: { '@type': 'Person', name: a.author_name } } : {}), publisher: { '@type': 'Organization', name: BRAND.name, logo: { '@type': 'ImageObject', url: `${c.origin}/android-chrome-512x512.png` } },
-      ...(a.cover_key ? { image: [ogImg(c, a.cover_key)] } : {}), mainEntityOfPage: c.origin + url }] };
+    ld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.excerpt || plain(a.body, 200) || undefined, datePublished: pub || undefined, dateModified: upd || pub || undefined, inLanguage: 'id',
+      articleSection: section, wordCount: words, timeRequired: `PT${mins}M`,
+      // Penulis selalu ada: nama penulis bila diisi, jika tidak organisasi penerbit (Google mensyaratkan author untuk rich result Article).
+      author: a.author_name ? { '@type': 'Person', name: a.author_name } : { '@type': 'Organization', name: BRAND.name, url: c.origin },
+      publisher: { '@type': 'Organization', name: BRAND.name, logo: { '@type': 'ImageObject', url: `${c.origin}/android-chrome-512x512.png` } },
+      image: [a.cover_key ? ogImg(c, a.cover_key) : ogImg(c)],
+      ...(d.places.length ? { mentions: d.places.map(p => ({ '@type': 'Place', name: p.title, url: `${c.origin}/tempat/${p.slug}` })) } : {}),
+      mainEntityOfPage: { '@type': 'WebPage', '@id': c.origin + url } }] };
+}
+
+// ---------- Kebijakan Privasi ----------
+export const PRIVACY_UPDATED = '4 Desember 2026';
+export function privacy(c: Ctx): Page {
+  const mail = (c.settings.site || {}).contact_email, name = BRAND.name;
+  const keep = Math.max(30, Math.min(1500, Number(c.env.ANALYTICS_RETENTION_DAYS) || 400));
+  const mapHost = (() => { try { return new URL(c.env.MAP_STYLE_URL || '').hostname.replace(/^tiles\./, ''); } catch { return ''; } })();
+  const contact = mail ? `<a href="mailto:${esc(mail)}">${esc(mail)}</a>` : 'alamat kontak yang tercantum di situs ini';
+  const adsSection = c.ads
+    ? `<h2 id="iklan">Iklan dan cookie pihak ketiga</h2>
+<p>Situs ini menampilkan iklan melalui Google AdSense pada sebagian halaman artikel. Google dan mitra periklanannya dapat memakai cookie atau pengenal perangkat serupa untuk menayangkan, mengukur, dan (bila Anda setuju) mempersonalisasi iklan, termasuk berdasarkan kunjungan Anda ke situs lain. Cara Google memakai data dari situs mitra dijelaskan di <a href="https://policies.google.com/technologies/partner-sites" rel="noopener" target="_blank">policies.google.com/technologies/partner-sites</a>.</p>
+<p><b>Persetujuan Anda diminta lebih dulu.</b> Skrip iklan baru dimuat setelah Anda menekan “Setuju”. Bila Anda menekan “Tolak”, atau peramban Anda mengirim sinyal Do Not Track / Global Privacy Control, skrip iklan tidak dimuat dan tidak ada iklan yang tampil. Anda dapat mengubah pilihan kapan saja: <button type="button" class="lk js-consent">Atur persetujuan iklan</button>.</p>
+<p>Anda juga dapat mengelola personalisasi iklan di <a href="https://adssettings.google.com" rel="noopener" target="_blank">adssettings.google.com</a> atau <a href="https://www.aboutads.info/choices" rel="noopener" target="_blank">aboutads.info/choices</a>.</p>`
+    : `<h2 id="iklan">Iklan</h2><p>Saat ini situs ini tidak menampilkan iklan. Bila kelak iklan dipasang, halaman ini akan diperbarui dan persetujuan Anda diminta lebih dulu sebelum skrip iklan dimuat.</p>`;
+  const body = `<div class="wrap"><header class="ph-h"><h1>Kebijakan Privasi</h1><p class="dim">Terakhir diperbarui: ${PRIVACY_UPDATED}</p></header>
+<div class="prose pol"><p>Kebijakan ini menjelaskan data apa yang diproses ${esc(name)} saat Anda mengunjungi situs ini, untuk apa, dan pilihan yang Anda miliki. Kami berupaya mengumpulkan data sesedikit mungkin.</p>
+<h2 id="data">Data yang kami proses</h2>
+<ul><li><b>Statistik kunjungan (milik sendiri).</b> Saat Anda membuka halaman publik, peramban mengirim alamat halaman, sumber rujukan, dan lamanya halaman terlihat. Kami mencatat jenis perangkat (ponsel/tablet/desktop) dan negara (dari Cloudflare). Pengunjung dikenali lewat ID acak di penyimpanan lokal peramban (berlaku 30 hari) dan ID sesi sementara; keduanya bukan cookie, tidak memuat nama atau email, dan tidak dipakai di luar statistik. Alamat IP tidak disimpan di statistik; data disimpan sebagai agregat harian dengan pengenal ter-hash per hari. Sinyal Do Not Track dan Global Privacy Control dihormati: bila aktif, tidak ada data statistik yang dikirim.</li>
+${c.env.CF_BEACON_TOKEN ? '<li><b>Cloudflare Web Analytics.</b> Layanan pengukuran lalu lintas tanpa cookie dari Cloudflare, untuk memantau performa dan jumlah kunjungan.</li>' : ''}
+<li><b>Log teknis infrastruktur.</b> Cloudflare, penyedia hosting situs ini, memproses alamat IP dan data teknis permintaan untuk mengirim halaman, menjaga keamanan, dan mencegah penyalahgunaan.</li>
+<li><b>Font dan peta.</b> Halaman memuat font dari Google Fonts, dan halaman peta memuat tile peta dari penyedia peta pihak ketiga${mapHost ? ` (${esc(mapHost)})` : ''}. Untuk itu peramban Anda menghubungi server mereka sehingga alamat IP Anda terlihat oleh mereka.</li>
+<li><b>Email kontak.</b> Bila Anda menulis ke kami, kami memakai email dan isi pesan Anda hanya untuk membalas dan menindaklanjutinya.</li></ul>
+<p>Kami tidak meminta akun, tidak menjual data pribadi, dan tidak memakai sidik jari perangkat.</p>
+${adsSection}
+<h2 id="dasar">Dasar dan tujuan pemrosesan</h2><p>Statistik dan log teknis diproses atas kepentingan sah kami untuk mengoperasikan, mengamankan, dan memperbaiki situs. Cookie dan pengenal untuk iklan hanya dipakai atas persetujuan Anda.</p>
+<h2 id="simpan">Lama penyimpanan</h2><p>Statistik agregat disimpan paling lama ${keep} hari. Data pengenal sementara untuk menghitung pengunjung unik dihapus dalam hitungan hari. Pesan email disimpan selama diperlukan untuk menindaklanjuti pesan tersebut.</p>
+<h2 id="hak">Hak Anda</h2><p>Sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi, Anda berhak meminta akses, perbaikan, atau penghapusan data pribadi Anda, menarik persetujuan, dan mengajukan keberatan atas pemrosesan. Hubungi kami di ${contact}; kami akan menanggapi secepatnya. Untuk menghapus ID statistik di perangkat Anda, kosongkan data situs di pengaturan peramban.</p>
+<h2 id="anak">Anak-anak</h2><p>Situs ini ditujukan untuk umum dan tidak secara sengaja mengumpulkan data pribadi anak. Bila Anda orang tua atau wali dan menduga data anak Anda sampai kepada kami, hubungi kami agar dapat dihapus.</p>
+<h2 id="tautan">Tautan ke situs lain</h2><p>Artikel dan halaman tempat dapat memuat tautan ke situs lain. Kami tidak mengendalikan kebijakan privasi situs tersebut.</p>
+<h2 id="ubah">Perubahan kebijakan</h2><p>Perubahan akan dipublikasikan di halaman ini dengan tanggal pembaruan baru.</p>
+<h2 id="kontak">Kontak</h2><p>Pertanyaan tentang kebijakan ini: ${contact}.</p></div></div>`;
+  return { title: 'Kebijakan Privasi', desc: `Data yang diproses ${name}, cookie dan iklan, serta hak Anda atas data pribadi.`, body, canonical: '/kebijakan-privasi', crumbs: [['Kebijakan Privasi']] };
 }
 
 // ---------- Wilayah ----------

@@ -1,4 +1,5 @@
 // Utilitas bersama modul Jendela Maps (Worker). Tidak bergantung pada Supabase.
+import { slugify } from '../../shared/jm';
 export interface JmEnv {
   DB: D1Database; MEDIA: R2Bucket;
   ALLOWED_ORIGIN?: string; CF_BEACON_TOKEN?: string;
@@ -16,27 +17,96 @@ export const clip = (v: unknown, max: number): string => (typeof v === 'string' 
 export const clipOrNull = (v: unknown, max: number): string | null => clip(v, max) || null;
 export const likeEsc = (s: string) => s.replace(/[\\%_]/g, m => '\\' + m);
 
-// Markdown dasar yang aman: SEMUA teks di-escape lebih dulu, hanya tautan https/http/relatif yang dijadikan <a>.
-export function md(src: string | null | undefined): string {
-  if (!src) return '';
+// Markdown yang aman: SEMUA teks di-escape lebih dulu, hanya tautan https/http/relatif dan gambar milik situs yang dijadikan tag.
+// Didukung: # ## ### (jadi h2–h4, dengan id untuk daftar isi), paragraf, **tebal**, *miring*, `kode`, tautan, daftar poin,
+// daftar bernomor, > kutipan, tabel | a | b |, ``` blok kode, --- garis pemisah, dan gambar ![alt](uploads/… "keterangan").
+export type MdKind = 'p' | 'h' | 'list' | 'quote' | 'fig' | 'table' | 'code' | 'hr';
+export type MdBlock = { html: string; kind: MdKind; words: number };
+export type MdHeading = { level: 2 | 3 | 4; text: string; id: string };
+export type MdOpts = { image?: (key: string, alt: string, caption: string) => string };
+export type MdResult = { html: string; blocks: MdBlock[]; headings: MdHeading[]; words: number };
+
+// Gambar yang boleh dipakai di isi: hanya berkas unggahan sendiri (CSP memblokir gambar dari situs lain).
+const IMG_LINE = /^!\[([^\]]*)\]\(\s*(\S+?)(?:\s+"([^"]*)")?\s*\)\s*$/;
+const IMG_KEY = /^(?:\/media\/)?(uploads\/[0-9a-f-]{36}\.(?:png|jpg|webp|gif)|demo\/[a-z0-9-]+\.webp)$/;
+export const imageKeys = (src: string | null | undefined): string[] => {
+  const out = new Set<string>();
+  for (const line of String(src ?? '').replace(/\r/g, '').split('\n')) {
+    const m = IMG_LINE.exec(line.trim()); const k = m && IMG_KEY.exec(m[2]);
+    if (k) out.add(k[1]);
+  }
+  return [...out];
+};
+const stripInline = (t: string) => t.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim();
+export const wordCount = (src: string | null | undefined): number =>
+  (String(src ?? '').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#>*`|_-]+/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).length;
+const SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').replace(/\\\|/g, '\u0001').split('|').map(c => c.replace(/\u0001/g, '|').trim());
+
+export function renderMd(src: string | null | undefined, opts: MdOpts = {}): MdResult {
+  const blocks: MdBlock[] = [], headings: MdHeading[] = [], used = new Set<string>();
+  if (!src) return { html: '', blocks, headings, words: 0 };
   const inline = (t: string) => esc(t)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_m, a, u) => `<a href="${u.replace(/&amp;/g, '&').replace(/"/g, '%22')}" rel="noopener ugc"${/^https?:/.test(u) ? ' target="_blank"' : ''}>${a}</a>`);
-  const out: string[] = []; let list: string[] = [], para: string[] = [];
-  const flushP = () => { if (para.length) { out.push(`<p>${para.join('<br>')}</p>`); para = []; } };
-  const flushL = () => { if (list.length) { out.push(`<ul>${list.map(x => `<li>${x}</li>`).join('')}</ul>`); list = []; } };
-  for (const line of src.replace(/\r/g, '').split('\n')) {
-    const h = /^(#{1,3})\s+(.+)$/.exec(line), li = /^\s*[-*]\s+(.+)$/.exec(line);
-    if (h) { flushP(); flushL(); const n = h[1].length + 1; out.push(`<h${n}>${inline(h[2])}</h${n}>`); }
-    else if (li) { flushP(); list.push(inline(li[1])); }
-    else if (!line.trim()) { flushP(); flushL(); }
-    else { flushL(); para.push(inline(line)); }
+    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_m, a, u) => `<a href="${u.replace(/"/g, '%22')}"${/^(?:https?:)?\/\//.test(u) ? ' rel="noopener" target="_blank"' : ''}>${a}</a>`);
+  const push = (kind: MdKind, html: string, raw: string) => blocks.push({ html, kind, words: wordCount(raw) });
+  let para: string[] = [], list: string[] = [], listType: 'ul' | 'ol' | '' = '', listStart = 1, quote: string[] = [], code: string[] | null = null;
+  const flushP = () => { if (para.length) { push('p', `<p>${para.map(inline).join('<br>')}</p>`, para.join(' ')); para = []; } };
+  const flushL = () => { if (list.length) { push('list', `<${listType}${listType === 'ol' && listStart !== 1 ? ` start="${listStart}"` : ''}>${list.map(x => `<li>${inline(x)}</li>`).join('')}</${listType}>`, list.join(' ')); list = []; listType = ''; } };
+  const flushQ = () => {
+    if (!quote.length) return;
+    const paras: string[][] = [[]]; for (const l of quote) { if (!l.trim()) paras.push([]); else paras[paras.length - 1].push(l); }
+    const ps = paras.filter(x => x.length).map(x => x.join(' '));
+    const cite = ps.length > 1 && /^(—|--)\s+\S/.test(ps[ps.length - 1]) ? ps.pop()!.replace(/^(—|--)\s+/, '') : '';
+    push('quote', `<blockquote>${ps.map(x => `<p>${inline(x)}</p>`).join('')}${cite ? `<footer>${inline(cite)}</footer>` : ''}</blockquote>`, ps.join(' '));
+    quote = [];
+  };
+  const flushAll = () => { flushP(); flushL(); flushQ(); };
+  const lines = src.replace(/\r/g, '').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (code) { if (/^\s*```/.test(line)) { push('code', `<pre><code>${esc(code.join('\n'))}</code></pre>`, ''); code = null; } else code.push(line); continue; }
+    if (/^\s*```/.test(line)) { flushAll(); code = []; continue; }
+    const q = /^\s*>\s?(.*)$/.exec(line);
+    if (q) { flushP(); flushL(); quote.push(q[1]); continue; }
+    if (quote.length) flushQ();
+    const h = /^(#{1,3})\s+(.+)$/.exec(line), ul = /^\s*[-*]\s+(.+)$/.exec(line), ol = /^\s*(\d{1,3})[.)]\s+(.+)$/.exec(line);
+    const img = IMG_LINE.exec(line.trim()), imgKey = img && IMG_KEY.exec(img[2]);
+    if (h) {
+      flushAll(); const level = (h[1].length + 1) as 2 | 3 | 4, text = stripInline(h[2]);
+      let id = slugify(text) || `bagian-${headings.length + 1}`; for (let n = 2; used.has(id); n++) id = `${slugify(text) || 'bagian'}-${n}`; used.add(id);
+      headings.push({ level, text, id });
+      push('h', `<h${level} id="${id}">${inline(h[2])}</h${level}>`, text);
+    } else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { flushAll(); push('hr', '<hr>', ''); }
+    else if (imgKey) {
+      flushAll();
+      const key = imgKey[1], alt = img![1], cap = img![3] || '';
+      push('fig', opts.image ? opts.image(key, alt, cap) : `<figure><img src="/media/${key}?w=960" alt="${esc(alt)}" loading="lazy" decoding="async">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`, cap);
+    }
+    else if (line.trim().startsWith('|') && i + 1 < lines.length && SEP.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+      flushAll();
+      const head = cells(line), align = cells(lines[i + 1]).map(c => (/^:-+:$/.test(c) ? 'c' : /-:$/.test(c) ? 'r' : ''));
+      const rows: string[][] = []; let j = i + 2;
+      while (j < lines.length && lines[j].trim().startsWith('|')) { rows.push(cells(lines[j])); j++; }
+      const cls = (k: number) => (align[k] ? ` class="al-${align[k]}"` : '');
+      push('table', `<div class="tbl" role="region" aria-label="Tabel" tabindex="0"><table><thead><tr>${head.map((c, k) => `<th scope="col"${cls(k)}>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${head.map((_, k) => `<td${cls(k)}>${inline(r[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, [...head, ...rows.flat()].join(' '));
+      i = j - 1;
+    }
+    else if (ul || ol) {
+      flushP(); const t = ul ? 'ul' : 'ol'; if (listType && listType !== t) flushL();
+      if (!list.length) { listType = t; listStart = ol ? Number(ol[1]) : 1; }
+      list.push((ul || ol)![ul ? 1 : 2]);
+    }
+    else if (!line.trim()) flushAll();
+    else { flushL(); para.push(line); }
   }
-  flushP(); flushL();
-  return out.join('\n');
+  if (code) push('code', `<pre><code>${esc(code.join('\n'))}</code></pre>`, '');
+  flushAll();
+  return { html: blocks.map(b => b.html).join('\n'), blocks, headings, words: wordCount(src) };
 }
+export const md = (src: string | null | undefined): string => renderMd(src).html;
 export const plain = (s: string | null | undefined, n = 160): string => {
   const t = String(s ?? '').replace(/[#*`>\[\]()_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return t.length > n ? t.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : t;

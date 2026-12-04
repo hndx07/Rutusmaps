@@ -3,7 +3,7 @@
 "main": "worker/index.ts",
 "compatibility_date": "2026-11-01",
 "observability": { "enabled": true },
-"assets": { "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/", "/api/*", "/media/*", "/peta", "/tempat", "/tempat/*", "/destinasi", "/sejarah", "/tempat-unik", "/artikel", "/artikel/*", "/wilayah", "/wilayah/*", "/portal", "/portal/*", "/sitemap.xml", "/robots.txt", "/admin/config.js", "/.well-known/security.txt"] },
+"assets": { "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/", "/api/*", "/media/*", "/peta", "/tempat", "/tempat/*", "/destinasi", "/sejarah", "/tempat-unik", "/artikel", "/artikel/*", "/wilayah", "/wilayah/*", "/portal", "/portal/*", "/kebijakan-privasi", "/feed.xml", "/atom.xml", "/ads.txt", "/sitemap.xml", "/robots.txt", "/admin/config.js", "/.well-known/security.txt"] },
 "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "jendela-maps-media" }],
 // Cloudflare D1: konten (tempat, riwayat, artikel, wilayah, kategori, sumber), audit, dan agregat analytics.
 // Buat: npx wrangler d1 create jendela-maps → salin database_id ke bawah → npx wrangler d1 migrations apply jendela-maps --remote

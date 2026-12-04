@@ -115,3 +115,38 @@ body.home .stats span{color:#2F5B88;opacity:1}
 .tile:hover .ti{transform:scale(1.06) rotate(-2deg)}
 @media(max-width:520px){.tile .ti{width:48px;height:48px;margin-bottom:10px}}
 @media(prefers-reduced-motion:reduce){.tile:hover .ti{transform:none}}
+
+/* ===== v7: isi artikel (gambar, kutipan, tabel, daftar bernomor), daftar isi, artikel lain, iklan, persetujuan ===== */
+.prose h2,.prose h3,.prose h4{scroll-margin-top:88px}
+.prose ol{margin:0 0 1em}.prose ul,.prose ol{padding-left:1.4em}.prose li{margin:.25em 0}
+.prose figure.pf{margin:1.6em 0}.prose figure.pf img{display:block;width:100%;height:auto;border-radius:var(--r)}
+.prose blockquote{margin:1.4em 0;padding:.4em 1.2em;border-left:4px solid var(--g);background:var(--gl);border-radius:0 var(--r) var(--r) 0;color:var(--gx)}
+.prose blockquote p{margin:.5em 0}.prose blockquote footer{font-size:.88rem;color:var(--dim);margin-bottom:.4em}.prose blockquote footer::before{content:"— "}
+.prose hr{border:0;border-top:1px solid var(--ln);margin:2em 0}
+.prose pre{overflow-x:auto;background:var(--gx);color:var(--gl);padding:14px 16px;border-radius:10px;font-size:.88rem;line-height:1.5}
+.prose code{background:var(--gl);padding:.1em .35em;border-radius:5px;font-size:.92em}.prose pre code{background:none;padding:0}
+.tbl{overflow-x:auto;margin:1.4em 0;border:1px solid var(--ln);border-radius:10px;background:#fff}.tbl:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.tbl table{border-collapse:collapse;width:100%;font-size:.93rem}.tbl th,.tbl td{padding:9px 12px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}
+.tbl th{background:var(--gl);color:var(--gd);white-space:nowrap}.tbl tr:last-child td{border-bottom:0}.tbl .al-c{text-align:center}.tbl .al-r{text-align:right}
+.meta{margin:.2em 0 0}
+.toc{max-width:760px;background:#fff;border:1px solid var(--ln);border-radius:var(--r);padding:12px 18px;margin:18px 0 8px}
+.toc summary{cursor:pointer;font-weight:700;color:var(--gd)}.toc ol{margin:8px 0 2px;padding-left:1.3em}.toc ol ol{margin:2px 0;list-style:lower-alpha}
+.toc li{margin:3px 0}.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:40px 0 0;max-width:860px}
+.pn a{display:block;background:#fff;border:1px solid var(--ln);border-radius:var(--r);padding:14px 16px;text-decoration:none;color:var(--tx)}.pn a:hover{border-color:var(--g)}
+.pn small{display:block;color:var(--dim);font-size:.78rem;font-weight:600}.pn b{display:block;margin-top:2px;color:var(--gx);line-height:1.35}
+.pn .pv{grid-column:1}.pn .nx{grid-column:2;text-align:right}
+@media(max-width:640px){.pn{grid-template-columns:1fr}.pn .pv,.pn .nx{grid-column:auto;text-align:left}}
+/* Iklan: tersembunyi sampai pengunjung setuju; tinggi tetap supaya halaman tidak melompat. Hanya muncul di isi artikel. */
+.ad{display:none;margin:2em auto;max-width:760px;min-height:310px;text-align:center;clear:both}
+html.ads-on .ad{display:block}.ad.empty{display:none!important}
+.ad small{display:block;margin-bottom:6px;font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.ad ins{display:block;min-height:250px}
+/* Persetujuan iklan */
+.ck{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;max-width:720px;margin:0 auto;background:#fff;color:var(--tx);border:1px solid var(--ln);border-radius:var(--r);box-shadow:0 12px 40px rgba(10,42,74,.25);padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.ck p{margin:0;flex:1 1 280px;font-size:.88rem;line-height:1.5}.ck div{display:flex;gap:8px}
+.ck button{font:inherit;font-weight:600;font-size:.88rem;padding:9px 18px;border-radius:999px;border:2px solid var(--g);background:var(--g);color:#fff;cursor:pointer}
+.ck button.alt{background:#fff;color:var(--gd)}.ck button:focus-visible{outline:2px solid var(--gx);outline-offset:2px}
+.lk{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;text-align:left}.ft nav .lk{color:#fff}
+.pol h2{font-size:1.25rem}
+@media print{.ad,.ck{display:none!important}}

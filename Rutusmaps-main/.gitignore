@@ -1,5 +1,0 @@
-.dev.vars
-node_modules
-.wrangler
-web/dist
-web/.env

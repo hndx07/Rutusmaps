@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from 'react';
 import { api, upload, downloadPdf, errMsg, type Page } from './api';
 import { T, GRP, L, type Field, type Tab } from './meta';
 import { Pager, useLoad, Status } from './ui';
@@ -44,6 +44,45 @@ export default function Crud({ tab, can }: { tab: string; can: Can }) {
   );
 }
 
+// Editor Markdown dengan toolbar: sisipkan format di posisi kursor / bungkus teks terpilih. Gambar diunggah lalu disisipkan sebagai ![alt](uploads/… "keterangan").
+function MdEditor({ label, value, onChange, onImage, disabled }: { label: string; value: string; onChange: (v: string) => void; onImage: (f: File) => Promise<string>; disabled: boolean }) {
+  const ref = useRef<HTMLTextAreaElement>(null), file = useRef<HTMLInputElement>(null);
+  const apply = (next: string, a: number, b: number) => { onChange(next); requestAnimationFrame(() => { const t = ref.current; if (t) { t.focus(); t.setSelectionRange(a, b); } }); };
+  const sel = () => { const t = ref.current!; return [t.selectionStart, t.selectionEnd] as const; };
+  const wrap = (pre: string, post: string, ph: string) => { const [s, e] = sel(), txt = value.slice(s, e) || ph; apply(value.slice(0, s) + pre + txt + post + value.slice(e), s + pre.length, s + pre.length + txt.length); };
+  const lines = (fn: (l: string, i: number) => string) => {
+    const [a, b] = sel(), s = value.lastIndexOf('\n', a - 1) + 1; let e = value.indexOf('\n', b); if (e < 0) e = value.length;
+    const seg = value.slice(s, e).split('\n').map(fn).join('\n'); apply(value.slice(0, s) + seg + value.slice(e), s, s + seg.length);
+  };
+  const block = (text: string) => {
+    const [s, e] = sel(), before = value.slice(0, s), pre = !before ? '' : before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+    apply(before + pre + text + '\n\n' + value.slice(e), s + pre.length, s + pre.length + text.length);
+  };
+  const words = (value.match(/[\p{L}\p{N}]+/gu) || []).length;
+  const B = (t: string, title: string, fn: () => void) => <button type="button" className="g" title={title} aria-label={title} disabled={disabled} onClick={fn}>{t}</button>;
+  return (
+    <div key={label} className="mdw">
+      <span style={{ color: 'var(--dim)', fontSize: '12.5px', fontWeight: 500 }}>{label}</span>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '5px 0' }}>
+        {B('H2', 'Judul bagian', () => lines(l => '# ' + l.replace(/^#+\s*/, '')))}
+        {B('H3', 'Sub-judul', () => lines(l => '## ' + l.replace(/^#+\s*/, '')))}
+        {B('B', 'Tebal', () => wrap('**', '**', 'teks tebal'))}
+        {B('I', 'Miring', () => wrap('*', '*', 'teks miring'))}
+        {B('🔗', 'Tautan', () => wrap('[', '](https://)', 'teks tautan'))}
+        {B('• Daftar', 'Daftar poin', () => lines(l => '- ' + l.replace(/^[-*]\s+/, '')))}
+        {B('1. Daftar', 'Daftar bernomor', () => lines((l, i) => `${i + 1}. ` + l.replace(/^\d+[.)]\s+/, '')))}
+        {B('❝ Kutipan', 'Kutipan', () => lines(l => '> ' + l.replace(/^>\s?/, '')))}
+        {B('Tabel', 'Sisipkan tabel', () => block('| Kolom 1 | Kolom 2 |\n|---|---|\n| isi | isi |'))}
+        {B('―', 'Garis pemisah', () => block('---'))}
+        {B('🖼 Gambar', 'Unggah dan sisipkan gambar', () => file.current?.click())}
+        <input ref={file} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onImage(f).then(key => block(`![Deskripsi gambar](${key} "Keterangan (opsional)")`)).catch(() => {}); }} />
+      </div>
+      <textarea ref={ref} rows={16} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 13.5, lineHeight: 1.55 }} />
+      <small style={{ color: 'var(--dim)' }}>{words.toLocaleString('id-ID')} kata · ±{Math.max(1, Math.round(words / 200))} menit baca{words > 0 && words < 300 ? ' · di bawah 300 kata artikel tidak menampilkan iklan' : ''}. Ganti teks alternatif gambar agar ramah pembaca layar.</small>
+    </div>
+  );
+}
+
 function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab; r: Row; refs: Record<string, Row[]>; can: Can; onSaved: () => void; onClose: () => void }) {
   const fields = t.f || [], g = GRP[tab];
   const ro = !!t.ro || !can(g, 'w');
@@ -82,6 +121,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
 
   const input = ([k, ty = 'text', opt]: Field) => {
     if (ty === 'check') return <label className="c" key={k}><input type="checkbox" checked={!!v[k]} onChange={e => set(k, e.target.checked)} />{L(k)}</label>;
+    if (ty === 'markdown') return <MdEditor key={k} label={L(k)} value={String(v[k] ?? '')} onChange={x => set(k, x)} disabled={ro || busy} onImage={async f => { setErr(''); setBusy(true); try { return (await upload(f)).object_key; } catch (e) { setErr(errMsg(e)); throw e; } finally { setBusy(false); } }} />;
     if (ty === 'textarea') return <label key={k}>{L(k)}<textarea rows={5} value={v[k]} onChange={e => set(k, e.target.value)} /></label>;
     if (ty === 'items') return <label key={k}>{L(k)}<textarea rows={6} placeholder="Pembuatan landing page | 1 | 3500000" value={v[k]} onChange={e => set(k, e.target.value)} /></label>;
     if (ty === 'ref') return (

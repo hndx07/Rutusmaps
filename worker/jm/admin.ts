@@ -4,6 +4,7 @@
 import { ADMIN_ONLY_STATUSES, ARTICLE_TYPES, CHANGE_TYPES, DATE_PRECISIONS, REGION_TYPES, SLUG_RE, SOURCE_TYPES, STATUSES, slugify, validDocDate } from '../../shared/jm';
 import { clip, imageSize, json, nowIso, uuid, type JmEnv } from './util';
 import { stats } from './analytics';
+import { ADS_KEYS, CLIENT_RE, SLOT_RE } from './ads';
 
 export type JmMe = { id: string; email: string; role: string };
 type Kind = 'text' | 'long' | 'num' | 'int' | 'bool' | 'date' | 'enum' | 'ref' | 'url';
@@ -298,13 +299,17 @@ async function remove(env: JmEnv, me: JmMe, name: string, id: string): Promise<R
 }
 
 // ---------- pengaturan situs ----------
-export const SITE_KEYS: Record<string, string[]> = { site: ['tagline', 'description', 'hero_title', 'hero_subtitle', 'hero_intro', 'tile_1_title', 'tile_1_desc', 'tile_2_title', 'tile_2_desc', 'tile_3_title', 'tile_3_desc', 'tile_4_title', 'tile_4_desc', 'categories_title', 'map_title', 'featured_title', 'history_title', 'articles_title', 'contact_email', 'footer_note'] };
+export const SITE_KEYS: Record<string, string[]> = { site: ['tagline', 'description', 'hero_title', 'hero_subtitle', 'hero_intro', 'tile_1_title', 'tile_1_desc', 'tile_2_title', 'tile_2_desc', 'tile_3_title', 'tile_3_desc', 'tile_4_title', 'tile_4_desc', 'categories_title', 'map_title', 'featured_title', 'history_title', 'articles_title', 'contact_email', 'footer_note'], ads: ADS_KEYS };
 async function siteApi(req: Request, env: JmEnv, me: JmMe, key?: string): Promise<Response> {
   if (req.method === 'GET') { const { results } = await env.DB.prepare('SELECT key,value FROM site_settings').all<any>(); return json(results.map(r => { try { return { key: r.key, value: JSON.parse(r.value) }; } catch { return { key: r.key, value: {} }; } })); }
   const keys = SITE_KEYS[key || '']; if (req.method !== 'PUT' || !keys) return json({ error: 'method' }, 405);
   const b = readBody(await req.text()); if (!b) return json({ error: 'bad_json' }, 400);
   const v: Record<string, string> = {}; for (const k of keys) v[k] = clip(b[k], k === 'description' || k === 'hero_subtitle' ? 300 : 160);
   if (v.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contact_email)) return bad('email_invalid', 'Email tidak valid.');
+  if (key === 'ads') { // ID AdSense: format ketat agar tidak bisa dipakai menyisipkan apa pun ke halaman
+    if (v.adsense_client && !CLIENT_RE.test(v.adsense_client)) return bad('adsense_client', 'ID penayang harus berformat ca-pub-1234567890123456.');
+    for (const k of ['adsense_slot_tengah', 'adsense_slot_akhir']) if (v[k] && !SLOT_RE.test(v[k])) return bad(k, 'ID slot iklan hanya angka (6–20 digit).');
+  }
   await env.DB.prepare('INSERT INTO site_settings(key,value,updated_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at').bind(key, JSON.stringify(v), nowIso()).run();
   await log(env.DB, me, 'update', 'site', key); return json({ ok: true });
 }

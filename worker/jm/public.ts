@@ -1,6 +1,8 @@
 // Router publik Jendela Maps: halaman SSR (HTML crawlable), sitemap, robots, dan API peta/pencarian.
-import { CATEGORY_GROUPS, PER_PAGE_PUBLIC, SLUG_RE, ARTICLE_TYPES } from '../../shared/jm';
-import { json, origin, type JmEnv } from './util';
+import { ARTICLE_TYPES, BRAND, CATEGORY_GROUPS, PER_PAGE_PUBLIC, SLUG_RE } from '../../shared/jm';
+import { imageKeys, json, origin, type JmEnv } from './util';
+import { adConfig, adsTxt, nonce as newNonce } from './ads';
+import { atom, rss } from './feed';
 import * as S from './store';
 import * as V from './views';
 import { collect } from './analytics';
@@ -12,7 +14,11 @@ const SORTS = ['terbaru', 'nama', 'diperbarui'];
 
 function render(c: V.Ctx, p: V.Page, req: Request): Response {
   const status = p.status || 200;
-  return new Response(req.method === 'HEAD' ? null : V.layout(c, p), { status, headers: { ...HTML, 'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store' } });
+  const headers: Record<string, string> = { ...HTML, 'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store' };
+  // Halaman dengan slot iklan: CSP ketat berbasis nonce (syarat AdSense). Nonce harus unik per respons, jadi jangan disimpan cache bersama.
+  // Header X-Jm-Nonce dibaca lalu dibuang oleh secure() di worker/security.ts.
+  if (p.adSlots && c.ads) { c.nonce = newNonce(); headers['X-Jm-Nonce'] = c.nonce; headers['Cache-Control'] = 'private, max-age=60'; }
+  return new Response(req.method === 'HEAD' ? null : V.layout(c, p), { status, headers });
 }
 const xml = (s: string) => s.replace(/[<>&'"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[ch]!));
 
@@ -20,7 +26,7 @@ async function sitemap(env: JmEnv, o: string): Promise<Response> {
   const d = await S.sitemapData(env.DB), day = (s?: string) => (s ? `<lastmod>${s.slice(0, 10)}</lastmod>` : '');
   const img = (k?: string, alt?: string) => (k ? `<image:image><image:loc>${xml(/^demo\/[a-z0-9-]+\.webp$/.test(k) ? `${o}/${k}` : `${o}/media/${k}?w=1280`)}</image:loc>${alt ? `<image:caption>${xml(alt)}</image:caption>` : ''}</image:image>` : '');
   const u = (path: string, extra = '') => `<url><loc>${xml(o + path)}</loc>${extra}</url>`;
-  const rows = [...['/', '/peta', '/tempat', '/destinasi', '/sejarah', '/tempat-unik', '/artikel', '/wilayah'].map(p => u(p)),
+  const rows = [...['/', '/peta', '/tempat', '/destinasi', '/sejarah', '/tempat-unik', '/artikel', '/wilayah', '/kebijakan-privasi'].map(p => u(p)),
     ...d.places.flatMap(p => [u(`/tempat/${p.slug}`, day(p.updated_at) + img(p.r2_key, p.alt_text)), ...(p.has_history ? [u(`/tempat/${p.slug}/riwayat`, day(p.updated_at))] : [])]),
     ...d.articles.map(a => u(`/artikel/${a.slug}`, day(a.updated_at) + img(a.r2_key, a.alt_text))),
     ...d.regions.map(r => u(`/wilayah/${r.slug}`, day(r.updated_at)))];
@@ -33,7 +39,7 @@ const robots = (o: string) => new Response(`User-agent: *\nAllow: /\nDisallow: /
 export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext): Promise<Response | null> {
   const url = new URL(req.url), path = url.pathname.replace(/(.)\/$/, '$1'), sp = url.searchParams;
   const parts = path.split('/').filter(Boolean), method = req.method;
-  const mine = parts.length === 0 || ['peta', 'tempat', 'destinasi', 'sejarah', 'tempat-unik', 'artikel', 'wilayah', 'sitemap.xml', 'robots.txt'].includes(parts[0]) || (parts[0] === 'api' && parts[1] === 'jm');
+  const mine = parts.length === 0 || ['peta', 'tempat', 'destinasi', 'sejarah', 'tempat-unik', 'artikel', 'wilayah', 'kebijakan-privasi', 'sitemap.xml', 'robots.txt', 'feed.xml', 'atom.xml', 'ads.txt'].includes(parts[0]) || (parts[0] === 'api' && parts[1] === 'jm');
   if (!mine) return null;
   if (!env.DB) return new Response('Basis data D1 (binding DB) belum terhubung. Lihat docs/JENDELA-MAPS.md.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const o = origin(env, req);
@@ -55,9 +61,18 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
   if (path === '/robots.txt') return robots(o);
   if (path === '/sitemap.xml') return sitemap(env, o);
 
-  const c: V.Ctx = { env, origin: o, path, settings: await S.siteSettings(env.DB) };
+  const settings = await S.siteSettings(env.DB);
+  const c: V.Ctx = { env, origin: o, path, settings, ads: adConfig(settings.ads) };
   const db = env.DB;
   const nf = () => render(c, V.notFound(c), req);
+
+  // ads.txt hanya ada bila ID AdSense sudah diisi di Admin → Pengaturan → Iklan.
+  if (path === '/ads.txt') return c.ads ? new Response(req.method === 'HEAD' ? null : adsTxt(c.ads), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } }) : new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  if (path === '/feed.xml' || path === '/atom.xml') {
+    const rows = await S.feedArticles(db, 30), desc = (settings.site || {}).description || BRAND.description;
+    return (path === '/feed.xml' ? rss : atom)(o, rows, desc);
+  }
+  if (path === '/kebijakan-privasi') return render(c, V.privacy(c), req);
 
   if (parts.length === 0) {
     const [featured, articles, history, cats, counts] = await Promise.all([
@@ -100,7 +115,8 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
     }
     const slug = parts.length === 2 ? slugOf(parts[1]) : undefined; if (!slug) return nf();
     const a = await S.getArticle(db, slug); if (!a) return nf();
-    return render(c, V.articleDetail(c, { a, places: await S.articlePlaces(db, a.id) }), req);
+    const [places, related, nav, media] = await Promise.all([S.articlePlaces(db, a.id), S.relatedArticles(db, a), S.adjacentArticles(db, a), S.mediaInfo(db, imageKeys(a.body))]);
+    return render(c, V.articleDetail(c, { a, places, related, prev: nav.prev, next: nav.next, media }), req);
   }
 
   if (parts[0] === 'wilayah') {

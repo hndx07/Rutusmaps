@@ -111,3 +111,6 @@ Perbaiki: `npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY` dengan secret key 
 
 ## Chatbot & CAPTCHA kontak
 Lihat `docs/CHATBOT.md`. Binding baru di `wrangler.jsonc`: `ai` (Workers AI) dan `RATE_LIMITER_CHAT`.
+
+## Artikel, feed, dan iklan AdSense
+Editor Markdown (gambar, tabel, kutipan, daftar bernomor), daftar isi, artikel terkait, RSS/Atom, Kebijakan Privasi, dan iklan AdSense opsional: lihat `docs/ARTIKEL-DAN-IKLAN.md`.
