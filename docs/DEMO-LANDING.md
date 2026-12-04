@@ -24,3 +24,16 @@ Jika ingin mencoba di database lokal, gunakan `npm run d1:migrate:local` lalu `n
 Gambar demo berada di `web/public/demo/`. Bila menghapus data demo dari panel admin, aset statisnya tidak otomatis ikut terhapus. Hapus file tersebut dari repository hanya jika sudah tidak digunakan.
 
 **Sebelum produksi:** ganti/hapus seluruh konten DEMO, verifikasi sumber dan koordinat, gunakan foto yang memiliki izin, lalu periksa halaman beranda, peta, detail tempat, artikel, dan sitemap.
+
+## Menghapus data demo (menuju situs live)
+
+Migration `0003_remove_demo_content.sql` menghapus semua baris ber-id `demo-*` (tempat, artikel, gambar) beserta teks landing berlabel demo; data asli tidak disentuh. Urutan yang disarankan:
+
+```bash
+npx wrangler d1 export jendela-maps --remote --output=backup-sebelum-hapus-demo.sql   # cadangan
+npx wrangler d1 migrations apply jendela-maps --remote
+git rm -r web/public/demo                                                               # gambar demo statis
+npm run deploy
+```
+
+Sebelum menjalankannya, isi dulu minimal beberapa tempat asli lewat admin (status **published**, koordinat terisi, gambar sampul), karena beranda, peta, dan kategori kosong bila belum ada tempat terbit.
