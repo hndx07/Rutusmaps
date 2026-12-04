@@ -45,7 +45,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=4">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
+<link rel="stylesheet" href="/jm.css?v=5">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
   const bc = crumbs.length > 1 ? `<nav class="bc" aria-label="Jejak halaman">${crumbs.map(([n, u], i) => (u && i < crumbs.length - 1 ? `<a href="${u}">${esc(n)}</a>` : `<span aria-current="page">${esc(n)}</span>`)).join('<i>›</i>')}</nav>` : '';
@@ -88,8 +88,8 @@ export function home(c: Ctx, d: { featured: PlaceCard[]; articles: ArticleCard[]
   const s = c.settings.site || {};
   const stats = [[d.counts.places, 'tempat'], [d.counts.history, 'catatan dokumentasi'], [d.counts.regions, 'wilayah']].filter(x => Number(x[0]) > 0)
     .map(([n, l]) => `<li><b>${Number(n).toLocaleString('id-ID')}</b><span>${l}</span></li>`).join('');
-  const tiles = [['/peta', s.tile_1_title || 'Peta interaktif', s.tile_1_desc || 'Eksplorasi seluruh Nusantara'], ['/sejarah', s.tile_2_title || 'Warisan sejarah', s.tile_2_desc || 'Telusuri jejak masa lalu'], ['/tempat', s.tile_3_title || 'Dokumentasi tahunan', s.tile_3_desc || 'Lihat perubahan dari tahun ke tahun'], ['/destinasi', s.tile_4_title || 'Destinasi wisata', s.tile_4_desc || 'Temukan tempat terbaik']]
-    .map(([h, t, x]) => `<a class="tile" href="${h}"><b>${esc(t)}</b><span>${esc(x)}</span></a>`).join('');
+  const tiles = [['/peta', s.tile_1_title || 'Peta interaktif', s.tile_1_desc || 'Eksplorasi seluruh Nusantara', 'peta'], ['/sejarah', s.tile_2_title || 'Warisan sejarah', s.tile_2_desc || 'Telusuri jejak masa lalu', 'sejarah'], ['/tempat', s.tile_3_title || 'Dokumentasi tahunan', s.tile_3_desc || 'Lihat perubahan dari tahun ke tahun', 'dokumentasi'], ['/destinasi', s.tile_4_title || 'Destinasi wisata', s.tile_4_desc || 'Temukan tempat terbaik', 'destinasi']]
+    .map(([h, t, x, ic]) => `<a class="tile" href="${h}"><img class="ti" src="/jm-ic-${ic}.png" width="56" height="56" alt="" loading="lazy" decoding="async"><b>${esc(t)}</b><span>${esc(x)}</span></a>`).join('');
   const body = `<section class="hero"><div class="hero-ww" id="jm-globe" aria-hidden="true"></div><div class="wrap hero-in"><h1>${esc(s.hero_title || BRAND.name)}</h1><p class="lead">${esc(s.hero_subtitle || BRAND.tagline)}</p>
 <p class="sub">${esc(s.hero_intro || 'Jelajahi destinasi wisata, warisan sejarah, budaya, dan tempat unik di Indonesia, lengkap dengan dokumentasi perubahan dari tahun ke tahun.')}</p>
 <div class="cta"><a class="btn" href="/peta">Jelajahi Peta</a><a class="btn alt" href="/tempat">Lihat Semua Tempat →</a></div>${stats ? `<ul class="stats">${stats}</ul>` : ''}</div><i class="corners bottom" aria-hidden="true"></i></section>

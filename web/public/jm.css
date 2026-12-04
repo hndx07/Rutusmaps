@@ -107,3 +107,9 @@ body.home .stats span{color:#2F5B88;opacity:1}
   body.home .rv.in{opacity:1;transform:translate3d(0,0,0);will-change:transform,opacity}
 }
 .sprog{position:fixed;left:0;top:0;height:3px;width:100%;z-index:60;background:linear-gradient(90deg,#0078D7,#2BC3D2,#55D555);transform-origin:0 50%;transform:scaleX(var(--p,0));pointer-events:none;will-change:transform}
+
+/* ikon gambar kartu beranda (gaya logo: kotak biru membulat, panel biru muda, glif putih) */
+.tile .ti{display:block;width:56px;height:56px;margin-bottom:12px;border-radius:14px;box-shadow:0 4px 12px rgba(25,145,199,.28);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.tile:hover .ti{transform:scale(1.06) rotate(-2deg)}
+@media(max-width:520px){.tile .ti{width:48px;height:48px;margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){.tile:hover .ti{transform:none}}
