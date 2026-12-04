@@ -1,0 +1,56 @@
+{
+"name": "rutusmaps",
+"main": "worker/index.ts",
+"compatibility_date": "2026-11-01",
+"observability": { "enabled": true },
+"assets": { "directory": "./web/dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/", "/api/*", "/media/*", "/peta", "/tempat", "/tempat/*", "/destinasi", "/sejarah", "/tempat-unik", "/artikel", "/artikel/*", "/wilayah", "/wilayah/*", "/portal", "/portal/*", "/kebijakan-privasi", "/feed.xml", "/atom.xml", "/ads.txt", "/sitemap.xml", "/robots.txt", "/admin/config.js", "/.well-known/security.txt"] },
+"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "jendela-maps-media" }],
+// Cloudflare D1: konten (tempat, riwayat, artikel, wilayah, kategori, sumber), audit, dan agregat analytics.
+// Buat: npx wrangler d1 create jendela-maps → salin database_id ke bawah → npx wrangler d1 migrations apply jendela-maps --remote
+"d1_databases": [{ "binding": "DB", "database_name": "jendela-maps", "database_id": "276f64d2-3201-480a-923a-cfe2ee99be9f", "migrations_dir": "migrations" }],
+// Cloudflare Images (binding): gambar disajikan dalam AVIF/WebP dengan ukuran responsif (?w=…). Tanpa binding = berkas asli.
+// Perlu mengaktifkan Images di dashboard Cloudflare (kuota gratis: 5.000 transformasi unik/bulan; hasilnya di-cache).
+"images": { "binding": "IMAGES" },
+// Rate Limiting binding bawaan Cloudflare (aktif juga di *.workers.dev). period hanya boleh 10 atau 60 detik.
+"ratelimits": [
+{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+{ "name": "RATE_LIMITER_ADMIN", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+// Chatbot publik (/api/chat): 10 pesan/menit/IP.
+{ "name": "RATE_LIMITER_CHAT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+// Portal pelanggan: pendaftaran/verifikasi ulang/lupa sandi 5/menit/IP, login/verify/reset 8/menit/IP, API pelanggan 120/menit/IP.
+{ "name": "RATE_LIMITER_REG", "namespace_id": "1004", "simple": { "limit": 5, "period": 60 } },
+{ "name": "RATE_LIMITER_CLOGIN", "namespace_id": "1005", "simple": { "limit": 8, "period": 60 } },
+{ "name": "RATE_LIMITER_CUSTOMER", "namespace_id": "1006", "simple": { "limit": 120, "period": 60 } },
+// Pengumpul statistik pengunjung (/api/jm/collect): 60 kiriman/menit/IP.
+{ "name": "RATE_LIMITER_COLLECT", "namespace_id": "1007", "simple": { "limit": 60, "period": 60 } }
+],
+// Chatbot "Asisten RUtusdev" memakai Cloudflare Workers AI (tanpa API key). Kuota gratis dihitung harian; bila habis/mati,
+// chatbot otomatis memakai FAQ bawaan (shared/chatFaq.ts). Opsional (variabel biasa): CHAT_MODEL, CHAT_ENABLED="false".
+"ai": { "binding": "AI" },
+// Siklus langganan harian (worker/lifecycle.ts): tagihan perpanjangan, past_due, penangguhan, berhenti akhir periode, peringatan pemakaian.
+// 20:00 UTC = 03:00 WIB. Pengaturan opsional (variabel/secret): BILLING_GRACE_DAYS (7), BILLING_EXPIRE_DAYS (30, 0=nonaktif), BILLING_RENEW_LEAD_DAYS (7), BILLING_MAX_CALLS (45).
+"triggers": { "crons": ["0 20 * * *"] },
+// Cloudflare menjadikan berkas ini sumber kebenaran: setiap `wrangler deploy` MENGGANTI seluruh set vars di dashboard dengan isi
+// blok "vars" di bawah. Itu sebabnya variabel yang hanya diisi lewat dashboard "hilang" setiap deploy.
+// keep_vars = true mencegah penghapusan itu (variabel dashboard yang TIDAK ada di berkas ini dibiarkan).
+"keep_vars": true,
+// STRATEGI (lihat docs/ENV.md):
+//  1) Hanya flag operasional TIDAK rahasia yang ditulis di sini (ikut git, selalu konsisten setiap deploy).
+//  2) Nilai yang mengungkap arsitektur/backend atau data pribadi disimpan sebagai SECRET (tidak ikut git, tidak pernah ditimpa deploy):
+//     SUPABASE_URL, SUPABASE_ANON_KEY, NOTIFY_TO, SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET, RESEND_API_KEY, NOTIFY_WEBHOOK_URL, CF_API_TOKEN.
+//  3) TURNSTILE_SITE_KEY (publik) cukup di dashboard sebagai variabel biasa; dilindungi keep_vars.
+"vars": {
+"ALLOWED_ORIGIN": "https://jendela-maps.com", // domain produksi (harus sama persis dengan Origin browser, tanpa garis miring akhir)
+// "1" = modul lama RUtusdev (CRM, portal pelanggan, penagihan, chatbot, leads) aktif lagi selama transisi. Bawaan: nonaktif.
+"LEGACY_MODULES": "0",
+// Style peta MapLibre menggunakan OpenFreeMap (tanpa API key).
+// MAP_STYLE_URL wajib diisi agar basemap tampil.
+"MAP_STYLE_URL": "https://tiles.openfreemap.org/styles/liberty",
+// "1" = admin WAJIB MFA. Daftarkan MFA di tab Keamanan & Log dulu (akun tanpa MFA hanya bisa membuka tab itu).
+"REQUIRE_MFA": "1",
+// "0" = Content-Security-Policy memblokir. Ubah sementara ke "1" (hanya melapor) bila ada fitur rusak setelah deploy.
+"CSP_REPORT_ONLY": "0",
+// Diagnostik sementara (/api/diag). Biarkan "0" di produksi.
+"DIAG": "0"
+}
+}

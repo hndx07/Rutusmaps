@@ -1,0 +1,15 @@
+/* Tailwind v4 tanpa preflight: reset bawaan styles.css tetap dipakai, utilitas Tailwind tersedia untuk komponen baru. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-obsidian: #104E92;
+  --color-obsidian-panel: #0C3F78;
+  --color-sky: #40BFFF;
+  --color-sky-deep: #0078D7;
+  --color-sky-mid: #3277BC;
+}
