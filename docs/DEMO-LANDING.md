@@ -27,7 +27,7 @@ Gambar demo berada di `web/public/demo/`. Bila menghapus data demo dari panel ad
 
 ## Menghapus data demo (menuju situs live)
 
-Migration `0003_remove_demo_content.sql` menghapus semua baris ber-id `demo-*` (tempat, artikel, gambar) beserta teks landing berlabel demo; data asli tidak disentuh. Urutan yang disarankan:
+Migration `0003_remove_demo_content.sql` menghapus semua baris ber-id `demo-*` (tempat, artikel, gambar) beserta bidang teks landing yang mengandung kata demo/dummy/simulasi/pratinjau/contoh; data asli tidak disentuh. Pengaturan landing disimpan sebagai satu baris `key='site'` berisi JSON, dan Worker juga menyembunyikan teks berlabel demo saat membaca pengaturan (`siteSettings` di `worker/jm/store.ts`), sehingga landing bersih walau datanya belum dibersihkan. Urutan yang disarankan:
 
 ```bash
 npx wrangler d1 export jendela-maps --remote --output=backup-sebelum-hapus-demo.sql   # cadangan

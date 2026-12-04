@@ -45,15 +45,16 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=5">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
+<link rel="stylesheet" href="/jm.css?v=6">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
   const bc = crumbs.length > 1 ? `<nav class="bc" aria-label="Jejak halaman">${crumbs.map(([n, u], i) => (u && i < crumbs.length - 1 ? `<a href="${u}">${esc(n)}</a>` : `<span aria-current="page">${esc(n)}</span>`)).join('<i>›</i>')}</nav>` : '';
   const beacon = c.env.CF_BEACON_TOKEN ? `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${esc(JSON.stringify({ token: c.env.CF_BEACON_TOKEN }))}'></script>` : '';
   return `${head}<body${p.active === 'home' ? ' class="home"' : ''}><a class="skip" href="#isi">Lewati ke konten</a>
 <header class="hd"><div class="wrap hd-in"><a class="brand" href="/" aria-label="${name} — Beranda"><img src="/logo-mark.svg" width="36" height="36" alt=""><span>Jendela<b>-maps</b></span></a>
-<details class="mn"><summary aria-label="Menu"><span></span></summary><nav class="nv" aria-label="Utama">${nav}</nav></details>
-<form class="sr" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat di Nusantara…" aria-label="Cari tempat" maxlength="80" autocomplete="off"><button aria-label="Cari">⌕</button></form></div></header>
+<input type="checkbox" id="mn-t" class="mn-t" aria-label="Buka menu" aria-controls="nv"><label class="mn-b" for="mn-t" aria-hidden="true"><span></span></label>
+<nav class="nv" id="nv" aria-label="Utama">${nav}</nav></div></header>
+<div class="sbar"><div class="wrap"><form class="sr" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat di Nusantara…" aria-label="Cari tempat" maxlength="80" autocomplete="off"><button aria-label="Cari">⌕</button></form></div></div>
 <main id="isi">${p.body.startsWith('<section class="hero"') ? '' : `<div class="wrap">${bc}</div>`}${p.body}</main>
 <footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}</div>
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
@@ -237,10 +238,10 @@ ${d.list.total ? `<p><a class="btn alt" href="/peta?wilayah=${region.slug}">Liha
 // ---------- Peta ----------
 export function mapPage(c: Ctx, d: { cats: CatRow[]; regions: RegionRow[]; f: { kategori?: string; wilayah?: string; tempat?: string }; list: PlaceCard[]; total: number }): Page {
   const o = (v: string, l: string, cur?: string) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`;
-  const body = `<div class="wrap"><header class="ph-h"><h1>Peta Nusantara</h1><p class="lead2">Telusuri tempat di peta. Setiap penanda tertaut ke halaman tempat; daftar di bawah peta adalah jalur alternatif tanpa JavaScript.</p></header>
+  const body = `<div class="wrap"><header class="ph-h"><h1>Peta Nusantara</h1><p class="lead2">Telusuri tempat di peta. Setiap penanda tertaut ke halaman tempat.</p></header>
 <form class="flt" action="/peta" method="get"><label>Kategori<select name="kategori"><option value="">Semua kategori</option>${d.cats.map(x => o(x.slug, x.name, d.f.kategori)).join('')}</select></label>
 <label>Wilayah<select name="wilayah"><option value="">Seluruh Nusantara</option>${d.regions.map(x => o(x.slug, x.name, d.f.wilayah)).join('')}</select></label><button>Terapkan</button></form></div>
-<div class="wrap wide">${mapBox(c, { kategori: d.f.kategori, wilayah: d.f.wilayah, focus: d.f.tempat })}<noscript><p class="empty">Peta interaktif memerlukan JavaScript. Gunakan daftar di bawah.</p></noscript></div>
+<div class="wrap wide">${mapBox(c, { kategori: d.f.kategori, wilayah: d.f.wilayah, focus: d.f.tempat })}</div>
 <div class="wrap"><h2>Daftar tempat <small class="dim">${d.total}</small></h2>${d.list.length ? `<ul class="plist">${d.list.map(x => `<li><a href="/tempat/${x.slug}">${esc(x.title)}</a>${x.region_name ? ` <small>${esc(x.region_name)}</small>` : ''}</li>`).join('')}</ul>${d.total > d.list.length ? `<p><a href="/tempat${qs({ kategori: d.f.kategori, wilayah: d.f.wilayah })}">Lihat seluruh ${d.total} tempat →</a></p>` : ''}` : empty('Belum ada tempat yang cocok.')}</div>`;
   return { title: 'Peta Nusantara', desc: 'Peta interaktif tempat-tempat di Nusantara dengan filter kategori dan wilayah.', active: 'peta', body, map: true, canonical: '/peta' + qs({ kategori: d.f.kategori, wilayah: d.f.wilayah }), noindex: !!d.f.tempat, crumbs: [['Peta']] };
 }

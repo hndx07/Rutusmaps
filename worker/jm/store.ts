@@ -162,10 +162,17 @@ export async function mapPoints(db: D1Database, o: { categories?: string[]; regi
 export const suggest = async (db: D1Database, q: string) => (await db.prepare(
   `SELECT title,slug FROM places WHERE status='published' AND title LIKE ? ESCAPE '\\' ORDER BY title COLLATE NOCASE LIMIT 8`).bind(`%${likeEsc(q)}%`).all<{ title: string; slug: string }>()).results;
 
+// Teks pengaturan yang masih berlabel demo/dummy/simulasi tidak pernah ditampilkan ke publik (kembali ke teks bawaan situs).
+const DEMO_TEXT = /\b(demo|dummy|simulasi|pratinjau)\b|\bcontoh\b|data uji/i;
+const stripDemo = (o: unknown): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (o && typeof o === 'object') for (const [k, v] of Object.entries(o as Record<string, unknown>)) if (typeof v === 'string' && v && !DEMO_TEXT.test(v)) out[k] = v;
+  return out;
+};
 export async function siteSettings(db: D1Database): Promise<Record<string, Record<string, string>>> {
   try {
     const { results } = await db.prepare(`SELECT key,value FROM site_settings`).all<{ key: string; value: string }>();
-    return Object.fromEntries(results.map(r => { try { return [r.key, JSON.parse(r.value)]; } catch { return [r.key, {}]; } }));
+    return Object.fromEntries(results.map(r => { try { return [r.key, stripDemo(JSON.parse(r.value))]; } catch { return [r.key, {}]; } }));
   } catch { return {}; }
 }
 
