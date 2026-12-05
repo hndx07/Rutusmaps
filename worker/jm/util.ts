@@ -1,5 +1,6 @@
 // Utilitas bersama modul Jendela Maps (Worker). Tidak bergantung pada Supabase.
 import { slugify } from '../../shared/jm';
+import { parseEmbed, type Embed } from '../../shared/embed';
 export interface JmEnv {
   DB: D1Database; MEDIA: R2Bucket;
   ALLOWED_ORIGIN?: string; CF_BEACON_TOKEN?: string;
@@ -19,11 +20,13 @@ export const likeEsc = (s: string) => s.replace(/[\\%_]/g, m => '\\' + m);
 
 // Markdown yang aman: SEMUA teks di-escape lebih dulu, hanya tautan https/http/relatif dan gambar milik situs yang dijadikan tag.
 // Didukung: # ## ### (jadi h2–h4, dengan id untuk daftar isi), paragraf, **tebal**, *miring*, `kode`, tautan, daftar poin,
-// daftar bernomor, > kutipan, tabel | a | b |, ``` blok kode, --- garis pemisah, dan gambar ![alt](uploads/… "keterangan").
-export type MdKind = 'p' | 'h' | 'list' | 'quote' | 'fig' | 'table' | 'code' | 'hr';
+// daftar bernomor, > kutipan, tabel | a | b |, ``` blok kode, --- garis pemisah, gambar ![alt](uploads/… "keterangan"),
+// dan video @[video](https://… "keterangan") atau tautan YouTube/TikTok/Instagram sendirian di satu baris (lihat shared/embed.ts).
+// Video dirender sebagai kartu "klik untuk memuat": tidak ada permintaan ke pihak ketiga sebelum pengunjung menekan tombol putar (public/jm-embed.js).
+export type MdKind = 'p' | 'h' | 'list' | 'quote' | 'fig' | 'video' | 'table' | 'code' | 'hr';
 export type MdBlock = { html: string; kind: MdKind; words: number };
 export type MdHeading = { level: 2 | 3 | 4; text: string; id: string };
-export type MdOpts = { image?: (key: string, alt: string, caption: string) => string };
+export type MdOpts = { image?: (key: string, alt: string, caption: string) => string; video?: (e: Embed, caption: string) => string };
 export type MdResult = { html: string; blocks: MdBlock[]; headings: MdHeading[]; words: number };
 
 // Gambar yang boleh dipakai di isi: hanya berkas unggahan sendiri (CSP memblokir gambar dari situs lain).
@@ -37,9 +40,14 @@ export const imageKeys = (src: string | null | undefined): string[] => {
   }
   return [...out];
 };
+// Video: @[video](URL "keterangan") atau tautan penyedia yang diizinkan sendirian di satu baris. Maksimal 10 per dokumen; selebihnya jadi tautan biasa.
+const VID_LINE = /^@\[video\]\(\s*(\S+?)(?:\s+"([^"]*)")?\s*\)$/i, VID_BARE = /^<?(https:\/\/\S+?)>?$/, MAX_VIDEOS = 10;
+export const videoCard = (e: Embed, cap: string): string =>
+  `<figure class="pf vid vid-${e.kind}" data-vid="${e.provider}" data-ref="${esc(e.ref)}"><div class="vbox"><button type="button" class="vbtn" aria-label="Muat dan putar video ${e.label}"><span class="vplay" aria-hidden="true"></span><span class="vt"><b>Putar video ${e.label}</b><small>Memuat video akan menghubungi ${e.label} dan dapat memasang cookie.</small></span></button></div><figcaption>${cap ? esc(cap) + ' · ' : ''}<a href="${esc(e.watch)}" rel="noopener noreferrer" target="_blank">Buka di ${e.label}</a></figcaption></figure>`;
+export const videoLink = (e: Embed, cap: string): string => `<p><a href="${esc(e.watch)}" rel="noopener noreferrer" target="_blank">${esc(cap || 'Tonton video di ' + e.label)}</a></p>`;
 const stripInline = (t: string) => t.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim();
 export const wordCount = (src: string | null | undefined): number =>
-  (String(src ?? '').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#>*`|_-]+/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).length;
+  (String(src ?? '').replace(/```[\s\S]*?```/g, ' ').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/@\[video\]\([^)]*\)/gi, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[#>*`|_-]+/g, ' ').match(/[\p{L}\p{N}]+/gu) || []).length;
 const SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').replace(/\\\|/g, '\u0001').split('|').map(c => c.replace(/\u0001/g, '|').trim());
 
@@ -52,7 +60,7 @@ export function renderMd(src: string | null | undefined, opts: MdOpts = {}): MdR
     .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
     .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_m, a, u) => `<a href="${u.replace(/"/g, '%22')}"${/^(?:https?:)?\/\//.test(u) ? ' rel="noopener" target="_blank"' : ''}>${a}</a>`);
   const push = (kind: MdKind, html: string, raw: string) => blocks.push({ html, kind, words: wordCount(raw) });
-  let para: string[] = [], list: string[] = [], listType: 'ul' | 'ol' | '' = '', listStart = 1, quote: string[] = [], code: string[] | null = null;
+  let videos = 0, para: string[] = [], list: string[] = [], listType: 'ul' | 'ol' | '' = '', listStart = 1, quote: string[] = [], code: string[] | null = null;
   const flushP = () => { if (para.length) { push('p', `<p>${para.map(inline).join('<br>')}</p>`, para.join(' ')); para = []; } };
   const flushL = () => { if (list.length) { push('list', `<${listType}${listType === 'ol' && listStart !== 1 ? ` start="${listStart}"` : ''}>${list.map(x => `<li>${inline(x)}</li>`).join('')}</${listType}>`, list.join(' ')); list = []; listType = ''; } };
   const flushQ = () => {
@@ -74,12 +82,18 @@ export function renderMd(src: string | null | undefined, opts: MdOpts = {}): MdR
     if (quote.length) flushQ();
     const h = /^(#{1,3})\s+(.+)$/.exec(line), ul = /^\s*[-*]\s+(.+)$/.exec(line), ol = /^\s*(\d{1,3})[.)]\s+(.+)$/.exec(line);
     const img = IMG_LINE.exec(line.trim()), imgKey = img && IMG_KEY.exec(img[2]);
+    const vm = VID_LINE.exec(line.trim()), bare = !vm && VID_BARE.exec(line.trim()), vid = videos < MAX_VIDEOS ? parseEmbed(vm ? vm[1] : bare ? bare[1] : '') : null;
     if (h) {
       flushAll(); const level = (h[1].length + 1) as 2 | 3 | 4, text = stripInline(h[2]);
       let id = slugify(text) || `bagian-${headings.length + 1}`; for (let n = 2; used.has(id); n++) id = `${slugify(text) || 'bagian'}-${n}`; used.add(id);
       headings.push({ level, text, id });
       push('h', `<h${level} id="${id}">${inline(h[2])}</h${level}>`, text);
     } else if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { flushAll(); push('hr', '<hr>', ''); }
+    else if (vid) { flushAll(); videos++; const cap = vm?.[2] || ''; push('video', (opts.video || videoCard)(vid, cap), cap); }
+    else if (vm) { // sintaks video tak valid (host/ID tidak dikenal) atau melewati batas: jangan jadi tautan; tampilkan apa adanya agar editor sadar
+      flushAll(); const over = parseEmbed(vm[1]);
+      push('p', over ? videoLink(over, vm[2] || '') : `<p>${esc(line.trim())}</p>`, '');
+    }
     else if (imgKey) {
       flushAll();
       const key = imgKey[1], alt = img![1], cap = img![3] || '';

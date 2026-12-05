@@ -47,7 +47,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=7">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=7"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -65,7 +65,7 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a><a href="/kebijakan-privasi">Kebijakan Privasi</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}${site.contact_email ? `<a href="mailto:${esc(site.contact_email)}">Hubungi kami</a>` : ''}</nav></div>
 <div class="wrap cp">© ${new Date().getUTCFullYear()} ${name}. Konten historis dan dokumentasi bersumber dan dikurasi oleh tim editorial.</div></footer>
-<script src="/jm-t.js" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js" defer${nn}></script>` : ''}</body></html>`;
+<script src="/jm-t.js" defer${nn}></script><script src="/jm-embed.js?v=1" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js" defer${nn}></script>` : ''}</body></html>`;
 }
 
 // ---------- potongan umum ----------
@@ -279,6 +279,8 @@ ${c.env.CF_BEACON_TOKEN ? '<li><b>Cloudflare Web Analytics.</b> Layanan pengukur
 <li><b>Font dan peta.</b> Halaman memuat font dari Google Fonts, dan halaman peta memuat tile peta dari penyedia peta pihak ketiga${mapHost ? ` (${esc(mapHost)})` : ''}. Untuk itu peramban Anda menghubungi server mereka sehingga alamat IP Anda terlihat oleh mereka.</li>
 <li><b>Email kontak.</b> Bila Anda menulis ke kami, kami memakai email dan isi pesan Anda hanya untuk membalas dan menindaklanjutinya.</li></ul>
 <p>Kami tidak meminta akun, tidak menjual data pribadi, dan tidak memakai sidik jari perangkat.</p>
+<h2 id="video">Video tersemat (YouTube, TikTok, Instagram)</h2>
+<p>Sebagian halaman memuat video dari YouTube, TikTok, atau Instagram. <b>Video tidak dimuat otomatis.</b> Yang tampil lebih dulu hanyalah kartu dari situs ini; tidak ada permintaan ke penyedia video sebelum Anda menekan tombol putar. Setelah ditekan, peramban Anda memuat pemutar dari penyedia tersebut (YouTube lewat domain youtube-nocookie.com), sehingga penyedia dapat menerima alamat IP dan data peramban Anda serta dapat memasang cookie sesuai kebijakan privasinya sendiri. Setiap kartu juga menyediakan tautan untuk membukanya langsung di situs penyedia.</p>
 ${adsSection}
 <h2 id="dasar">Dasar dan tujuan pemrosesan</h2><p>Statistik dan log teknis diproses atas kepentingan sah kami untuk mengoperasikan, mengamankan, dan memperbaiki situs. Cookie dan pengenal untuk iklan hanya dipakai atas persetujuan Anda.</p>
 <h2 id="simpan">Lama penyimpanan</h2><p>Statistik agregat disimpan paling lama ${keep} hari. Data pengenal sementara untuk menghitung pengunjung unik dihapus dalam hitungan hari. Pesan email disimpan selama diperlukan untuk menindaklanjuti pesan tersebut.</p>

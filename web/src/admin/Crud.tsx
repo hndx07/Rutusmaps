@@ -4,6 +4,7 @@ import { T, GRP, L, type Field, type Tab } from './meta';
 import { Pager, useLoad, Status } from './ui';
 import type { Can, Row } from './types';
 import { MD_IMPORT, parseMd } from './mdImport';
+import { parseEmbed } from '../../../shared/embed';
 
 const parseItems = (txt: string) => txt.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0]).map(a => ({
   desc: a[0], qty: Number((a[1] || '1').replace(',', '.').replace(/[^\d.]/g, '')) || 1, price: Number((a[2] || '0').replace(/[^\d]/g, '')) || 0 }));
@@ -76,6 +77,12 @@ function MdEditor({ label, value, onChange, onImage, disabled }: { label: string
         {B('Tabel', 'Sisipkan tabel', () => block('| Kolom 1 | Kolom 2 |\n|---|---|\n| isi | isi |'))}
         {B('―', 'Garis pemisah', () => block('---'))}
         {B('🖼 Gambar', 'Unggah dan sisipkan gambar', () => file.current?.click())}
+        {B('🎬 Video', 'Sisipkan video YouTube, TikTok, atau Instagram', () => {
+          const raw = window.prompt('Tempel tautan video (YouTube, TikTok, atau Instagram):'); if (!raw) return;
+          const e = parseEmbed(raw);
+          if (!e) { window.alert('Tautan tidak dikenali atau tidak aman.\n\nDiterima (wajib https): YouTube (watch, youtu.be, shorts), TikTok bentuk panjang tiktok.com/@akun/video/ID (tautan pendek vm.tiktok.com tidak didukung), Instagram (/p/, /reel/, /tv/).'); return; }
+          block(`@[video](${e.watch} "Keterangan (opsional)")`);
+        })}
         <input ref={file} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onImage(f).then(key => block(`![Deskripsi gambar](${key} "Keterangan (opsional)")`)).catch(() => {}); }} />
       </div>
       <textarea ref={ref} rows={16} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 13.5, lineHeight: 1.55 }} />

@@ -1,0 +1,14 @@
+/* Kartu video tersemat (klik-untuk-memuat). Dimuat bersama /jm-embed.js. */
+.prose figure.vid{margin:1.6em 0}
+.vid .vbox{position:relative;width:100%;background:#0d1117;border-radius:var(--r,12px);overflow:hidden}
+.vid-wide .vbox{aspect-ratio:16/9}
+.vid-tall .vbox{aspect-ratio:9/16;max-width:400px;max-height:80vh;margin-inline:auto}
+.vid .vbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.vid .vbtn{position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;border:0;border-radius:0;background:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.4px) 0 0/16px 16px,#0d1117;color:#fff;cursor:pointer;text-align:center;font:inherit}
+.vid .vbtn:hover .vplay,.vid .vbtn:focus-visible .vplay{transform:scale(1.08);background:#fff}
+.vid .vbtn:focus-visible{outline:3px solid #7ddba6;outline-offset:-3px}
+.vplay{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;transition:transform .15s,background .15s}
+.vplay::before{content:"";margin-left:5px;border-style:solid;border-width:11px 0 11px 18px;border-color:transparent transparent transparent #0d1117}
+.vt{display:grid;gap:4px;max-width:34ch}.vt b{font-weight:600;font-size:1rem}.vt small{font-size:.78rem;line-height:1.45;color:#aab2c0}
+.vid figcaption a{white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.vplay{transition:none}}

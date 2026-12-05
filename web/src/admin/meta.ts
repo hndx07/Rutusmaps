@@ -36,7 +36,7 @@ export const T: Record<string, Tab> = {
   places: { label:'Tempat', title:'title', sub:['status','slug'], f:[['title'],['slug'],['summary','textarea'],['description','markdown'],['address'],['region_id','ref','regions'],['latitude','number'],['longitude','number'],
     ['category_ids','multi','categories'],['cover_key','image'],['cover_alt'],['gallery','gallery'],['source_ids','multi','sources'],STATUS,['featured','check'],['verified_at','date'],['seo_title'],['seo_description'],
     ['visit_hours'],['visit_ticket'],['visit_access'],['visit_facilities'],['visit_contact'],['visit_updated_at','date']] },
-  place_history: { label:'Dokumentasi Tahunan', title:'title', sub:['place_title','documented_at','change_type','status'], f:[['place_id','ref','places'],['date_precision','select',['year','month','day']],['documented_at'],['year','number'],['title'],['description','textarea'],
+  place_history: { label:'Dokumentasi Tahunan', title:'title', sub:['place_title','documented_at','change_type','status'], f:[['place_id','ref','places'],['date_precision','select',['year','month','day']],['documented_at'],['year','number'],['title'],['description','markdown'],
     ['change_type','select',['fasilitas','akses','kondisi-fisik','fungsi','konservasi','lingkungan','lainnya']],['source_id','ref','sources'],['gallery','gallery'],['correction_note','textarea'],STATUS] },
   articles: { label:'Artikel & Editorial', title:'title', sub:['article_type','status'], f:[['title'],['slug'],['excerpt','textarea'],['article_type','select',['sejarah','cerita-lokal','ulasan','panduan','tematik']],['body','markdown'],['place_ids','multi','places'],
     ['cover_key','image'],['cover_alt'],['author_name'],['published_at','date'],STATUS,['seo_title'],['seo_description']] },

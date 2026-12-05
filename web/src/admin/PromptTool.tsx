@@ -22,6 +22,7 @@ const MD_RULES = `ATURAN MARKDOWN (renderer situs hanya mendukung ini, jangan pa
 - Tabel gaya pipa: | Kolom | Kolom | lalu baris pemisah |---|---|.
 - Garis pemisah "---". Tautan hanya [teks](https://…) atau [teks](/jalur-internal).
 - Gambar HANYA bila saya berikan kunci uploads/…; format satu baris sendiri: ![teks alternatif deskriptif](uploads/xxx.webp "keterangan"). Jangan mengarang kunci gambar.
+- Video: HANYA bila saya berikan tautan YouTube/TikTok/Instagram, tulis satu baris sendiri: @[video](https://tautan-persis-dari-saya "keterangan singkat"). Jangan mengarang atau menebak tautan video.
 - DILARANG: HTML, emoji dekoratif, heading H1 di isi, catatan seperti "berikut hasilnya", penjelasan di luar blok keluaran.`;
 
 const HONESTY = `ATURAN KEJUJURAN DATA:
