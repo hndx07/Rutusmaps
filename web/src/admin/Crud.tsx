@@ -3,6 +3,7 @@ import { api, upload, downloadPdf, errMsg, type Page } from './api';
 import { T, GRP, L, type Field, type Tab } from './meta';
 import { Pager, useLoad, Status } from './ui';
 import type { Can, Row } from './types';
+import { MD_IMPORT, parseMd } from './mdImport';
 
 const parseItems = (txt: string) => txt.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0]).map(a => ({
   desc: a[0], qty: Number((a[1] || '1').replace(',', '.').replace(/[^\d.]/g, '')) || 1, price: Number((a[2] || '0').replace(/[^\d]/g, '')) || 0 }));
@@ -100,6 +101,17 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
   });
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const set = (k: string, x: unknown) => setV(p => ({ ...p, [k]: x }));
+  const [imp, setImp] = useState(''), [impMsg, setImpMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const runImport = () => {
+    const r = parseMd(tab, imp), n = Object.keys(r.fill).length;
+    if (!n) { setImpMsg({ ok: false, t: 'Tidak ada penanda @@ yang cocok. Pastikan teks memakai format "@@ Nama Kolom" dari Pembuat Prompt.' + (r.unknown.length ? ' Label tidak dikenal: ' + r.unknown.join(', ') + '.' : '') }); return; }
+    setV(p => ({ ...p, ...r.fill }));
+    const parts = [`${n} kolom terisi (${Object.values(r.labels).join(', ')}). Periksa lalu klik Simpan.`];
+    if (r.review.length) parts.push('Perlu verifikasi sebelum terbit: ' + r.review.join(', ') + '.');
+    if (r.over.length) parts.push('Melebihi batas dan akan dipotong server: ' + r.over.join(', ') + '.');
+    if (r.unknown.length) parts.push('Diabaikan (tidak ada kolomnya): ' + r.unknown.join(', ') + '.');
+    setImpMsg({ ok: !r.over.length, t: parts.join(' ') }); setImp('');
+  };
   const guard = async (fn: () => Promise<void>) => { setErr(''); setBusy(true); try { await fn(); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); } };
 
   const submit = (e: FormEvent) => { e.preventDefault(); guard(async () => {
@@ -155,6 +167,15 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
 
   return (
     <form onSubmit={submit}>
+      {!ro && MD_IMPORT[tab] && (
+        <fieldset className="plain">
+          <label>Isi otomatis dari Markdown (tempel keluaran AI berpenanda @@ Nama Kolom)
+            <textarea rows={5} value={imp} placeholder={'@@ Judul\nNama tempat\n@@ Ringkasan\n…'} onChange={e => { setImp(e.target.value); setImpMsg(null); }} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 13 }} />
+          </label>
+          <div><button type="button" className="g" disabled={!imp.trim() || busy} onClick={runImport}>Isi kolom otomatis</button></div>
+          {impMsg && <p className={impMsg.ok ? 'ok' : 'err'}>{impMsg.t}</p>}
+        </fieldset>
+      )}
       <fieldset className="plain" disabled={ro || busy}>{fields.map(input)}</fieldset>
       <div>
         {!ro && <button disabled={busy}>Simpan</button>}{' '}
