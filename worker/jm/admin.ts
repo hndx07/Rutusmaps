@@ -5,6 +5,7 @@ import { ADMIN_ONLY_STATUSES, ARTICLE_TYPES, CHANGE_TYPES, DATE_PRECISIONS, REGI
 import { clip, imageSize, json, nowIso, uuid, type JmEnv } from './util';
 import { stats } from './analytics';
 import { ADS_KEYS, CLIENT_RE, SLOT_RE } from './ads';
+import { findDup, mediaPage, mediaStats, normalize, optimizeBatch, purgeUnused, r2Put, sha256Hex, useLabel, usageOf } from './mediaTools';
 
 export type JmMe = { id: string; email: string; role: string };
 type Kind = 'text' | 'long' | 'num' | 'int' | 'bool' | 'date' | 'enum' | 'ref' | 'url';
@@ -151,12 +152,19 @@ async function galleryStmts(db: D1Database, items: GalleryItem[], link: (mediaId
   return { stmts };
 }
 async function mediaApi(req: Request, env: JmEnv, me: JmMe, id: string | undefined, url: URL): Promise<Response> {
-  const db = env.DB;
+  const db = env.DB, admin = me.role === 'admin';
   if (req.method === 'GET') {
+    if (id === 'stats') return json(await mediaStats(env));
     const n = Math.floor(Number(url.searchParams.get('page'))), page = n >= 1 ? Math.min(n, 100000) : 1;
-    const total = (await db.prepare('SELECT COUNT(*) AS n FROM media').first<{ n: number }>())?.n || 0;
-    const { results } = await db.prepare('SELECT id,r2_key AS object_key,mime_type,width,height,size,alt_text,caption,credit,created_at FROM media ORDER BY created_at DESC LIMIT ? OFFSET ?').bind(PER, (page - 1) * PER).all<any>();
-    return json({ rows: results, total, page, per: PER });
+    return json(await mediaPage(db, url.searchParams.get('filter') || 'all', page, PER));
+  }
+  // Pemeliharaan massal: hanya admin. Server menghitung sendiri pemakaian gambar; daftar dari klien tidak dipercaya.
+  if (req.method === 'POST' && (id === 'purge' || id === 'optimize')) {
+    if (!admin) return bad('forbidden', 'Hanya admin yang dapat menjalankan pemeliharaan media.', 403);
+    if (id === 'optimize') { const r = await optimizeBatch(env); if (r.processed || r.failed) await log(db, me, 'optimize', 'media', null, r); return json(r); }
+    const raw = readBody(await req.text())?.ids, ids = Array.isArray(raw) ? raw.map((x: unknown) => clip(x, 64)).filter(Boolean).slice(0, 200) : undefined;
+    const r = await purgeUnused(env, ids); if (r.deleted) await log(db, me, 'purge', 'media', null, { deleted: r.deleted, freed: r.freed });
+    return json(r);
   }
   if (req.method === 'POST') {
     const dayCount = (await db.prepare('SELECT COUNT(*) AS n FROM media WHERE created_at >= ?').bind(today()).first<{ n: number }>())?.n || 0;
@@ -167,12 +175,22 @@ async function mediaApi(req: Request, env: JmEnv, me: JmMe, id: string | undefin
     let ext = '', mime = '';
     if (is(0x89, 0x50, 0x4e, 0x47)) [ext, mime] = ['png', 'image/png']; else if (is(0xff, 0xd8, 0xff)) [ext, mime] = ['jpg', 'image/jpeg']; else if (is(0x47, 0x49, 0x46, 0x38)) [ext, mime] = ['gif', 'image/gif'];
     else if (is(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45) [ext, mime] = ['webp', 'image/webp']; else return json({ error: 'type' }, 415);
-    const key = `uploads/${uuid()}.${ext}`, dim = imageSize(b), mid = uuid(), alt = clip(url.searchParams.get('alt'), 300);
-    await env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime } });
-    try { await db.prepare('INSERT INTO media(id,r2_key,mime_type,width,height,size,alt_text) VALUES(?,?,?,?,?,?,?)').bind(mid, key, mime, dim?.width ?? null, dim?.height ?? null, buf.byteLength, alt || null).run(); }
+    const alt = clip(url.searchParams.get('alt'), 300);
+    // Duplikat: berkas yang sama persis (sebelum atau sesudah dikecilkan) tidak disimpan dua kali; kunci yang sudah ada dikembalikan.
+    const reuse = async (d: any) => {
+      if (alt && !d.alt_text) await db.prepare('UPDATE media SET alt_text=? WHERE id=?').bind(alt, d.id).run();
+      return json({ id: d.id, object_key: d.r2_key, mime_type: d.mime_type, width: d.width, height: d.height, size: d.size, alt_text: d.alt_text || alt || null, duplicate: true });
+    };
+    const h1 = await sha256Hex(buf), d1 = await findDup(db, h1); if (d1) return reuse(d1);
+    const img = await normalize(env, buf, mime, ext);   // → WebP, sisi terpanjang ≤ 1.920 px (bila binding IMAGES aktif)
+    const h2 = img.processed ? await sha256Hex(img.buf) : h1;
+    if (img.processed) { const d2 = await findDup(db, h2); if (d2) return reuse(d2); }
+    const key = `uploads/${uuid()}.${img.ext}`, mid = uuid(), size = img.buf.byteLength;
+    await r2Put(env, key, img.buf, img.mime, img.width, img.height);
+    try { await db.prepare('INSERT INTO media(id,r2_key,mime_type,width,height,size,alt_text,sha256,src_sha256,optimized) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(mid, key, img.mime, img.width, img.height, size, alt || null, h2, h1, img.mime === 'image/gif' || img.processed || img.ext === 'webp' ? 1 : 0).run(); }
     catch (e) { await env.MEDIA.delete(key); console.error('media insert', e); return json({ error: 'db' }, 500); }
-    await log(db, me, 'upload', 'media', mid, { key, size: buf.byteLength });
-    return json({ id: mid, object_key: key, mime_type: mime, width: dim?.width ?? null, height: dim?.height ?? null, alt_text: alt || null }, 201);
+    await log(db, me, 'upload', 'media', mid, { key, size, from: buf.byteLength });
+    return json({ id: mid, object_key: key, mime_type: img.mime, width: img.width, height: img.height, size, original_size: buf.byteLength, alt_text: alt || null }, 201);
   }
   if (!id) return json({ error: 'method' }, 405);
   if (req.method === 'PATCH') {
@@ -183,8 +201,16 @@ async function mediaApi(req: Request, env: JmEnv, me: JmMe, id: string | undefin
   if (req.method === 'DELETE') {
     const row = await db.prepare('SELECT r2_key FROM media WHERE id=?').bind(id).first<{ r2_key: string }>();
     if (!row) return json({ error: 'not_found' }, 404);
-    try { await db.prepare('DELETE FROM media WHERE id=?').bind(id).run(); } catch { return bad('in_use', 'Gambar masih dipakai tempat/dokumentasi. Lepaskan dulu dari galerinya.', 409); }
-    await env.MEDIA.delete(row.r2_key); await log(db, me, 'delete', 'media', id, { key: row.r2_key });
+    // Peringatan sebelum menghapus gambar yang masih dipakai (isi artikel tidak dijaga basis data, jadi gambarnya bisa rusak diam-diam).
+    const uses = row.r2_key.startsWith('uploads/') ? await usageOf(db, id) : [];
+    if (uses.length) {
+      const list = uses.slice(0, 5).map(useLabel).join('; ') + (uses.length > 5 ? `; +${uses.length - 5} lainnya` : '');
+      if (uses.some(u => u.as === 'galeri')) return bad('in_use', `Tidak bisa dihapus: gambar ada di galeri ${list}. Lepaskan dulu dari galerinya.`, 409);
+      if (url.searchParams.get('force') !== '1') return bad('in_use', `Masih dipakai di ${list}.`, 409);
+    }
+    try { await db.prepare('DELETE FROM media WHERE id=?').bind(id).run(); } catch { return bad('in_use', 'Tidak bisa dihapus: gambar masih dipakai tempat/dokumentasi. Lepaskan dulu dari galerinya.', 409); }
+    try { await env.MEDIA.delete(row.r2_key); } catch (e) { console.error('media r2 delete', row.r2_key, e); }
+    await log(db, me, 'delete', 'media', id, { key: row.r2_key, uses: uses.length });
     return json({ ok: true });
   }
   return json({ error: 'method' }, 405);

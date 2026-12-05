@@ -31,12 +31,13 @@ export interface Env {
   RATE_LIMITER_CUSTOMER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   AI?: AiBinding; CHAT_MODEL?: string; CHAT_ENABLED?: string; // chatbot: Workers AI (binding "ai"); CHAT_ENABLED="false" mematikan AI
   // Cloudflare Images binding: ubah ukuran & format (AVIF/WebP) gambar saat disajikan. Tidak ada = sajikan berkas asli.
-  IMAGES?: { input(s: ReadableStream): { transform(o: { width?: number; fit?: string }): { output(o: { format: string; quality?: number }): Promise<{ response(): Response }> } } };
+  IMAGES?: { input(s: ReadableStream): { transform(o: { width?: number; height?: number; fit?: string }): { output(o: { format: string; quality?: number }): Promise<{ response(): Response }> } } };
   // Siklus langganan (worker/lifecycle.ts): rahasia penerima pemakaian (min. 24 karakter) + pengaturan cron (semua opsional, ada nilai bawaan)
   USAGE_INGEST_SECRET?: string; BILLING_GRACE_DAYS?: string; BILLING_EXPIRE_DAYS?: string; BILLING_RENEW_LEAD_DAYS?: string; BILLING_MAX_CALLS?: string;
   CF_ACCESS_TEAM_DOMAIN?: string; CF_ACCESS_AUD?: string; ADMIN_EMAILS?: string;
   DIAG?: string; // "1" = aktifkan /api/diag (diagnostik sementara, tanpa membocorkan kunci)
   CSP_REPORT_ONLY?: string; // "1" = CSP hanya dilaporkan (tidak memblokir); selain itu/tidak diset = diberlakukan
+  IMG_AVIF?: string; // "0" = sajikan WebP saja (separuh transformasi Cloudflare Images per gambar); bawaan: AVIF + WebP
   CF_API_TOKEN?: string; CF_ZONE_ID?: string; // opsional: purge cache konten publik di seluruh lokasi Cloudflare setelah admin menyimpan
 }
 const legacyOn = (env: Env) => env.LEGACY_MODULES === '1';
@@ -592,13 +593,18 @@ async function media(req: Request, env: Env, ctx: ExecutionContext, reqKey: stri
   if (!mk) return new Response('Not found', { status: 404 });
   const key = `uploads/${mk[1]}.${mk[2]}`;
   const url = new URL(req.url), w = Number(url.searchParams.get('w')), acc = req.headers.get('Accept') || '';
-  const fmt = /image\/avif/.test(acc) ? 'avif' : /image\/webp/.test(acc) ? 'webp' : '';
+  const fmt = env.IMG_AVIF !== '0' && /image\/avif/.test(acc) ? 'avif' : /image\/webp/.test(acc) ? 'webp' : '';
   if (env.IMAGES && fmt && IMG_WIDTHS.includes(w) && !key.endsWith('.gif')) { // GIF dibiarkan utuh (bisa beranimasi)
     const ck = new Request(`${url.origin}/media/${key}?w=${w}&f=${fmt}`);
     const hit = await caches.default.match(ck);
     if (hit) return hit;
     const src = await env.MEDIA.get(key);
     if (!src) return new Response('Not found', { status: 404 });
+    // Unggahan baru sudah WebP dan lebar aslinya dicatat di metadata R2: bila sudah tidak lebih lebar dari yang diminta, sajikan apa adanya (tanpa transformasi → hemat kuota Cloudflare Images).
+    const nat = Number(src.customMetadata?.w) || 0;
+    if (nat && nat <= w && src.httpMetadata?.contentType === 'image/webp') {
+      return new Response(src.body, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept', 'X-Content-Type-Options': 'nosniff' } });
+    }
     try {
       const out = (await env.IMAGES.input(src.body).transform({ width: w, fit: 'scale-down' }).output({ format: `image/${fmt}`, quality: 82 })).response();
       const res = new Response(out.body, { headers: { 'Content-Type': `image/${fmt}`, 'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept', 'X-Content-Type-Options': 'nosniff' } });

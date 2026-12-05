@@ -2,8 +2,10 @@
 import { slugify } from '../../shared/jm';
 import { parseEmbed, type Embed } from '../../shared/embed';
 import { mediaPath } from '../../shared/media';
+// Binding Cloudflare Images (wrangler.jsonc → "images"). Dipakai untuk mengecilkan gambar saat disajikan dan saat diunggah.
+export type ImagesBinding = { input(s: ReadableStream): { transform(o: { width?: number; height?: number; fit?: string }): { output(o: { format: string; quality?: number }): Promise<{ response(): Response }> } } };
 export interface JmEnv {
-  DB: D1Database; MEDIA: R2Bucket;
+  DB: D1Database; MEDIA: R2Bucket; IMAGES?: ImagesBinding;
   ALLOWED_ORIGIN?: string; CF_BEACON_TOKEN?: string;
   MAP_STYLE_URL?: string;           // URL style MapLibre (penyedia tile pilihan; cek lisensi, kuota, atribusi). Kosong = peta tanpa tile.
   RATE_LIMITER_COLLECT?: { limit(o: { key: string }): Promise<{ success: boolean }> };

@@ -1,5 +1,6 @@
 // Admin API memakai cookie sesi Cloudflare Access (CF_Authorization) secara same-origin.
 // JWT Access diverifikasi ulang di Worker; tidak ada access/refresh token di JavaScript.
+import { optimizeImage } from './compress';
 export type Page<T> = { rows: T[]; total: number; page: number; per: number };
 type Opt = { method?: string; json?: unknown; body?: BodyInit };
 let onExpire: () => void = () => {};
@@ -32,12 +33,17 @@ export async function api<T = any>(path: string, o: Opt = {}): Promise<T> {
   if (!(r.headers.get('content-type') || '').includes('application/json')) throw new Error('Respons autentikasi bukan JSON. Periksa policy Cloudflare Access untuk /api/admin*.');
   return (await r.json().catch(() => ({}))) as T;
 }
-export async function upload(file: File, alt = ''): Promise<{ object_key: string }> {
-  const r = await authFetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', body: file });
+export type Uploaded = { object_key: string; duplicate?: boolean; original_size: number; final_size: number };
+const MAX_ORIGINAL = 40_000_000; // foto asli yang diterima untuk dikecilkan di peramban; yang dikirim ke server tetap maks 5 MB
+export async function upload(file: File, alt = ''): Promise<Uploaded> {
+  if (file.size > MAX_ORIGINAL) throw new Error('Berkas terlalu besar (maks 40 MB).');
+  const f = await optimizeImage(file);
+  const r = await authFetch('/api/admin/media?alt=' + encodeURIComponent(alt), { method: 'POST', body: f });
   if (!(r.headers.get('content-type') || '').includes('application/json')) throw new Error('Respons bukan JSON. Periksa policy Cloudflare Access untuk /api/admin*.');
   const d = await r.json().catch(() => ({})) as any;
-  if (!r.ok) throw new Error(d.error === 'type' ? 'Hanya PNG/JPG/WebP/GIF' : d.error === 'size' ? 'Maks 5 MB' : d.detail || d.error || String(r.status));
-  return Array.isArray(d) ? d[0] : d;
+  if (!r.ok) throw new Error(d.error === 'type' ? 'Hanya PNG/JPG/WebP/GIF' : d.error === 'size' ? 'Masih lebih dari 5 MB setelah dikecilkan' : d.detail || d.error || String(r.status));
+  const x = Array.isArray(d) ? d[0] : d;
+  return { object_key: x.object_key, duplicate: !!x.duplicate, original_size: file.size, final_size: Number(x.size) || f.size };
 }
 export async function downloadPdf(kind: string, id: string, name: string): Promise<void> {
   const x = await authFetch(`/api/admin/pdf/${kind}/${id}`);

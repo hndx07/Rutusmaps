@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api, upload, errMsg, type Page } from './api';
 import { L, STAGES, rp } from './meta';
 import { Pager, useLoad, Status } from './ui';
+import { bytes } from './util';
 import type { Can, Row } from './types';
 
 export function Pipeline({ can }: { can: Can }) {
@@ -29,20 +30,83 @@ export function Pipeline({ can }: { can: Can }) {
   );
 }
 
+export function StorageMeter({ st }: { st: Row }) {
+  const pct = Math.min(100, (st.bytes / st.quota) * 100);
+  return (<div className="meter-wrap"><div className="meter" role="img" aria-label={`Penyimpanan terpakai ${pct.toFixed(1)}%`}><i style={{ width: Math.max(pct, st.bytes ? 1 : 0) + '%', background: pct > 80 ? 'var(--rose)' : undefined }} /></div>
+    <p className="dim"><b>{bytes(st.bytes)}</b> dari {bytes(st.quota)} kuota gratis R2 ({pct.toFixed(1)}%) · {st.count} berkas</p></div>);
+}
+
+const TABS: [string, string][] = [['all', 'Semua'], ['unused', 'Tidak terpakai'], ['dup', 'Duplikat']];
 export function Media({ can }: { can: Can }) {
-  const [page, setPage] = useState(1), [msg, setMsg] = useState('');
-  const { data, err, reload } = useLoad(() => api<Page<Row>>(`media?page=${page}`), [page]);
-  const add = async (f?: File) => { if (!f) return; setMsg(''); try { await upload(f); setPage(1); reload(); } catch (x) { setMsg(errMsg(x)); } };
-  const del = async (id: string) => { if (!confirm('Hapus gambar?')) return; try { await api('media/' + id, { method: 'DELETE' }); reload(); } catch (x) { setMsg(errMsg(x)); } };
+  const [page, setPage] = useState(1), [tab, setTab] = useState('all'), [msg, setMsg] = useState(''), [info, setInfo] = useState(''), [busy, setBusy] = useState('');
+  const { data, err, reload } = useLoad(() => api<Page<Row>>(`media?page=${page}&filter=${tab}`), [page, tab]);
+  const stats = useLoad(() => api<Row>('media/stats'), []);
+  const refresh = () => { reload(); stats.reload(); };
+  const st = stats.data;
+  const add = async (files: File[]) => {
+    setMsg(''); setInfo(''); setBusy('up'); const notes: string[] = []; let dup = 0;
+    try {
+      for (const f of files) {
+        const r = await upload(f);
+        if (r.duplicate) dup++; else if (r.final_size < r.original_size * 0.9) notes.push(`${bytes(r.original_size)} → ${bytes(r.final_size)}`);
+      }
+      setPage(1); setTab('all');
+      setInfo([files.length - dup ? `${files.length - dup} gambar diunggah${notes.length ? ' (dikecilkan: ' + notes.slice(0, 3).join(', ') + (notes.length > 3 ? ', …' : '') + ')' : ''}.` : '', dup ? `${dup} gambar sudah ada (duplikat), memakai berkas yang lama.` : ''].filter(Boolean).join(' '));
+    } catch (x) { setMsg(errMsg(x)); } finally { setBusy(''); refresh(); }
+  };
+  const del = async (id: string) => {
+    if (!confirm('Hapus gambar ini dari penyimpanan?')) return; setMsg(''); setInfo('');
+    try { await api('media/' + id, { method: 'DELETE' }); }
+    catch (x) {
+      const m = errMsg(x);
+      if (/^Masih dipakai di/.test(m)) { if (confirm(`${m}\n\nJika dihapus, gambar di tempat itu akan rusak. Tetap hapus?`)) { try { await api(`media/${id}?force=1`, { method: 'DELETE' }); } catch (y) { setMsg(errMsg(y)); } } }
+      else setMsg(errMsg(x));
+    }
+    refresh();
+  };
+  const purge = async () => {
+    if (!st || !confirm(`Hapus ${st.unused.eligible} gambar yang tidak dipakai di mana pun (${bytes(st.unused.eligible_bytes)})? Gambar yang diunggah kurang dari 24 jam lalu dilewati. Tindakan ini tidak bisa dibatalkan.`)) return;
+    setMsg(''); setInfo(''); setBusy('purge'); let n = 0, freed = 0;
+    try { for (let i = 0; i < 50; i++) { const r = await api<Row>('media/purge', { method: 'POST', json: {} }); n += r.deleted; freed += r.freed; if (!r.deleted || !r.remaining) break; } setInfo(`${n} gambar dihapus, ruang kembali ${bytes(freed)}.`); }
+    catch (x) { setMsg(errMsg(x)); } finally { setBusy(''); refresh(); }
+  };
+  const optimize = async () => {
+    if (!confirm('Kecilkan gambar lama (maks 1.920 px) dan hitung hash untuk deteksi duplikat? Kunci dan tautan gambar tidak berubah. Proses berjalan bertahap; biarkan halaman ini terbuka.')) return;
+    setMsg(''); setInfo(''); setBusy('opt'); let n = 0, saved = 0, failed = 0;
+    try {
+      for (let i = 0; i < 400; i++) {
+        const r = await api<Row>('media/optimize', { method: 'POST', json: {} }); n += r.processed; saved += r.saved; failed += r.failed;
+        setInfo(`Memproses… ${n} berkas, hemat ${bytes(saved)}, sisa ${r.remaining}.`);
+        if (!r.remaining || !r.processed) break;
+      }
+      setInfo(`Selesai: ${n} berkas diproses, hemat ${bytes(saved)}${failed ? `, ${failed} gagal/hilang` : ''}.`);
+    } catch (x) { setMsg(errMsg(x)); } finally { setBusy(''); refresh(); }
+  };
+  const admin = can('jm', 'd');
   return (
     <>
       <h1>Media</h1>
-      {can('jm', 'w') && <form><label>Unggah gambar (maks 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; add(f); }} /></label><p className="err">{msg}</p></form>}
+      {st && <section className="box" style={{ marginBottom: 16 }}>
+        <StorageMeter st={st} />
+        <p className="dim">
+          {st.unused.count} tidak terpakai ({bytes(st.unused.bytes)}) · {st.dup.files} duplikat ({bytes(st.dup.bytes)}) · {st.heavy.count} belum dioptimalkan ({bytes(st.heavy.bytes)})
+          {!st.can_optimize && ' · binding IMAGES belum aktif, pengecilan di server nonaktif'}
+        </p>
+        {admin && <div className="qa" style={{ justifyContent: 'flex-start' }}>
+          <button className="g" disabled={!!busy || !st.pending} onClick={optimize}>{busy === 'opt' ? 'Memproses…' : `Optimalkan & hitung hash${st.pending ? ` (${st.pending})` : ''}`}</button>
+          <button className="d" disabled={!!busy || !st.unused.eligible} onClick={purge}>{busy === 'purge' ? 'Menghapus…' : `Hapus yang tidak terpakai (${st.unused.eligible})`}</button>
+        </div>}
+      </section>}
+      {can('jm', 'w') && <form onSubmit={e => e.preventDefault()}><label>Unggah gambar (otomatis dikecilkan ke WebP, maks 1.920 px; foto yang sama tidak disimpan dua kali)<input type="file" multiple disabled={!!busy} accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) add(f); }} /></label><p className="err">{msg}</p><p className="ok">{info}</p></form>}
+      {!can('jm', 'w') && <><p className="err">{msg}</p><p className="ok">{info}</p></>}
+      <div className="tabs2" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setPage(1); }}>{l}{st && k === 'unused' ? ` (${st.unused.count})` : st && k === 'dup' ? ` (${st.dup.files})` : ''}</button>)}</div>
       <Status err={err} loading={!data} />
       {data && <div className="grid">{data.rows.map(r => (
         <div key={r.id}><img src={String(r.object_key).startsWith('demo/') ? `/${r.object_key}` : `/media/${r.object_key}?w=320`} alt="" loading="lazy" /><p>{r.object_key}</p>
-          {can('jm', 'd') && <button className="d" onClick={() => del(r.id)}>Hapus</button>}</div>))}</div>}
-      {data && !data.rows.length && <p>Belum ada gambar.</p>}
+          <p className="mm">{bytes(r.size)}{r.width ? ` · ${r.width}×${r.height}` : ''}</p>
+          <p className="tg">{r.used ? <span className="t ok2" title={(r.uses || []).join('\n')}>Dipakai ×{r.used}</span> : <span className="t warn2">{r.fresh ? 'Baru (belum dipakai)' : 'Tidak terpakai'}</span>}{r.dup && <span className="t warn2">Duplikat</span>}</p>
+          {can('jm', 'd') && <button className="d" disabled={!!busy} onClick={() => del(r.id)}>Hapus</button>}</div>))}</div>}
+      {data && !data.rows.length && <p>{tab === 'unused' ? 'Tidak ada gambar yang tidak terpakai.' : tab === 'dup' ? 'Tidak ada duplikat terdeteksi (jalankan “Optimalkan & hitung hash” untuk memeriksa berkas lama).' : 'Belum ada gambar.'}</p>}
       {data && <Pager page={data.page} total={data.total} per={data.per} onPage={setPage} />}
     </>
   );
