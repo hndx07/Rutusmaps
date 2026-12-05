@@ -1,5 +1,6 @@
 // Router publik Jendela Maps: halaman SSR (HTML crawlable), sitemap, robots, dan API peta/pencarian.
 import { ARTICLE_TYPES, BRAND, CATEGORY_GROUPS, PER_PAGE_PUBLIC, SLUG_RE } from '../../shared/jm';
+import { mediaPath } from '../../shared/media';
 import { imageKeys, json, origin, type JmEnv } from './util';
 import { adConfig, adsTxt, nonce as newNonce } from './ads';
 import { atom, rss } from './feed';
@@ -24,10 +25,11 @@ const xml = (s: string) => s.replace(/[<>&'"]/g, ch => ({ '<': '&lt;', '>': '&gt
 
 async function sitemap(env: JmEnv, o: string): Promise<Response> {
   const d = await S.sitemapData(env.DB), day = (s?: string) => (s ? `<lastmod>${s.slice(0, 10)}</lastmod>` : '');
-  const img = (k?: string, alt?: string) => (k ? `<image:image><image:loc>${xml(/^demo\/[a-z0-9-]+\.webp$/.test(k) ? `${o}/${k}` : `${o}/media/${k}?w=1280`)}</image:loc>${alt ? `<image:caption>${xml(alt)}</image:caption>` : ''}</image:image>` : '');
+  const gal = new Map<string, any[]>(); for (const g of d.gallery) { const a = gal.get(g.slug) || []; if (a.length < 20) { a.push(g); gal.set(g.slug, a); } }
+  const img = (k?: string, alt?: string) => (k ? `<image:image><image:loc>${xml(/^demo\/[a-z0-9-]+\.webp$/.test(k) ? `${o}/${k}` : `${o}${mediaPath(k, alt)}?w=1280`)}</image:loc>${alt ? `<image:caption>${xml(alt)}</image:caption>` : ''}</image:image>` : '');
   const u = (path: string, extra = '') => `<url><loc>${xml(o + path)}</loc>${extra}</url>`;
   const rows = [...['/', '/peta', '/tempat', '/destinasi', '/sejarah', '/tempat-unik', '/artikel', '/wilayah', '/kebijakan-privasi'].map(p => u(p)),
-    ...d.places.flatMap(p => [u(`/tempat/${p.slug}`, day(p.updated_at) + img(p.r2_key, p.alt_text)), ...(p.has_history ? [u(`/tempat/${p.slug}/riwayat`, day(p.updated_at))] : [])]),
+    ...d.places.flatMap(p => [u(`/tempat/${p.slug}`, day(p.updated_at) + img(p.r2_key, p.alt_text) + (gal.get(p.slug) || []).filter(g => g.r2_key !== p.r2_key).map(g => img(g.r2_key, g.alt_text)).join('')), ...(p.has_history ? [u(`/tempat/${p.slug}/riwayat`, day(p.updated_at))] : [])]),
     ...d.articles.map(a => u(`/artikel/${a.slug}`, day(a.updated_at) + img(a.r2_key, a.alt_text))),
     ...d.regions.map(r => u(`/wilayah/${r.slug}`, day(r.updated_at)))];
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.join('\n')}\n</urlset>`,

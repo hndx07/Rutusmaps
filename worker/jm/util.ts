@@ -1,6 +1,7 @@
 // Utilitas bersama modul Jendela Maps (Worker). Tidak bergantung pada Supabase.
 import { slugify } from '../../shared/jm';
 import { parseEmbed, type Embed } from '../../shared/embed';
+import { mediaPath } from '../../shared/media';
 export interface JmEnv {
   DB: D1Database; MEDIA: R2Bucket;
   ALLOWED_ORIGIN?: string; CF_BEACON_TOKEN?: string;
@@ -97,7 +98,7 @@ export function renderMd(src: string | null | undefined, opts: MdOpts = {}): MdR
     else if (imgKey) {
       flushAll();
       const key = imgKey[1], alt = img![1], cap = img![3] || '';
-      push('fig', opts.image ? opts.image(key, alt, cap) : `<figure><img src="/media/${key}?w=960" alt="${esc(alt)}" loading="lazy" decoding="async">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`, cap);
+      push('fig', opts.image ? opts.image(key, alt, cap) : `<figure><img src="${mediaPath(key, alt)}?w=960" alt="${esc(alt)}" loading="lazy" decoding="async">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`, cap);
     }
     else if (line.trim().startsWith('|') && i + 1 < lines.length && SEP.test(lines[i + 1]) && lines[i + 1].includes('-')) {
       flushAll();

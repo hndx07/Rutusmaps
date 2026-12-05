@@ -205,7 +205,7 @@ export async function siteSettings(db: D1Database): Promise<Record<string, Recor
 
 // Data untuk sitemap: hanya URL publik yang valid.
 export async function sitemapData(db: D1Database) {
-  const [places, articles, regions] = await Promise.all([
+  const [places, articles, regions, gallery] = await Promise.all([
     db.prepare(`SELECT p.slug,p.updated_at,m.r2_key,m.alt_text,
         EXISTS (SELECT 1 FROM place_history h WHERE h.place_id=p.id AND h.status='published') AS has_history
       FROM places p LEFT JOIN media m ON m.id=p.cover_media_id WHERE p.status='published' ORDER BY p.updated_at DESC LIMIT 45000`).all<any>(),
@@ -214,6 +214,7 @@ export async function sitemapData(db: D1Database) {
         (WITH RECURSIVE sub(id) AS (SELECT r.id UNION ALL SELECT r2.id FROM regions r2 JOIN sub ON r2.parent_id=sub.id)
          SELECT MAX(p.updated_at) FROM places p WHERE p.status='published' AND p.region_id IN (SELECT id FROM sub)) AS updated_at
       FROM regions r`).all<any>(),
+    db.prepare(`SELECT p.slug,m.r2_key,m.alt_text FROM place_media pm JOIN media m ON m.id=pm.media_id JOIN places p ON p.id=pm.place_id WHERE p.status='published' ORDER BY p.slug,pm.sort_order LIMIT 20000`).all<any>(),
   ]);
-  return { places: places.results, articles: articles.results, regions: regions.results.filter(r => r.updated_at) };
+  return { places: places.results, articles: articles.results, regions: regions.results.filter(r => r.updated_at), gallery: gallery.results };
 }

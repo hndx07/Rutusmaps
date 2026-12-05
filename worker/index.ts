@@ -586,8 +586,11 @@ async function handleLead(req: Request, env: Env, ctx: ExecutionContext): Promis
 
 // Ukuran yang boleh diminta lewat ?w=… (daftar tetap agar tidak bisa dipakai membanjiri transformasi/cache).
 const IMG_WIDTHS = [320, 480, 640, 960, 1280, 1600, 1920];
-async function media(req: Request, env: Env, ctx: ExecutionContext, key: string): Promise<Response> {
-  if (!/^uploads\/[0-9a-f-]{36}\.(png|jpg|webp|gif)$/.test(key)) return new Response('Not found', { status: 404 });
+async function media(req: Request, env: Env, ctx: ExecutionContext, reqKey: string): Promise<Response> {
+  // Terima uploads/<uuid>.<ext> (lama) dan uploads/<uuid>/<slug>.<ext> (ramah SEO). Slug diabaikan: semua varian dinormalkan ke kunci R2 yang sama (cache tidak berlipat).
+  const mk = /^uploads\/([0-9a-f-]{36})(?:\/[a-z0-9][a-z0-9-]{0,79})?\.(png|jpg|webp|gif)$/.exec(reqKey);
+  if (!mk) return new Response('Not found', { status: 404 });
+  const key = `uploads/${mk[1]}.${mk[2]}`;
   const url = new URL(req.url), w = Number(url.searchParams.get('w')), acc = req.headers.get('Accept') || '';
   const fmt = /image\/avif/.test(acc) ? 'avif' : /image\/webp/.test(acc) ? 'webp' : '';
   if (env.IMAGES && fmt && IMG_WIDTHS.includes(w) && !key.endsWith('.gif')) { // GIF dibiarkan utuh (bisa beranimasi)

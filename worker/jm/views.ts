@@ -2,6 +2,7 @@
 import { ARTICLE_LABEL, BRAND, CATEGORY_GROUPS, CHANGE_LABEL, REGION_LABEL, SOURCE_LABEL, TOURIST_SLUGS, docDateLabel } from '../../shared/jm';
 import { esc, md, plain, renderMd, wordCount, type JmEnv, type MdHeading } from './util';
 import { placeAds, type AdCfg } from './ads';
+import { mediaPath } from '../../shared/media';
 import type { ArticleCard, CatRow, HistoryEntry, MediaInfo, PlaceCard, PlaceFull, RegionRow } from './store';
 
 export type Ctx = { env: JmEnv; origin: string; path: string; settings: Record<string, Record<string, string>>; ads?: AdCfg | null; nonce?: string };
@@ -20,16 +21,17 @@ export const qs = (p: Record<string, string | number | undefined | null>) => {
 };
 const dateId = (iso: string | null | undefined) => (iso ? docDateLabel(iso.slice(0, 10), 'day', Number(iso.slice(0, 4))) : '');
 const WIDTHS = [320, 640, 960, 1280];
-export function img(key: string | null | undefined, alt: string | null | undefined, o: { w?: number | null; h?: number | null; sizes?: string; eager?: boolean; cls?: string } = {}): string {
+export function img(key: string | null | undefined, alt: string | null | undefined, o: { w?: number | null; h?: number | null; sizes?: string; eager?: boolean; cls?: string; name?: string | null } = {}): string {
   if (!key) return '';
   const dim = o.w && o.h ? ` width="${o.w}" height="${o.h}"` : '';
   // Aset demo ikut disimpan di static assets agar landing contoh langsung tampil tanpa unggah R2.
   // Saat gambar diganti lewat panel admin, key uploads/... tetap dilayani endpoint /media seperti biasa.
   if (/^demo\/[a-z0-9-]+\.webp$/.test(key)) return `<img${o.cls ? ` class="${o.cls}"` : ''} src="/${key}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
-  const set = WIDTHS.map(w => `/media/${key}?w=${w} ${w}w`).join(', ');
-  return `<img${o.cls ? ` class="${o.cls}"` : ''} src="/media/${key}?w=960" srcset="${set}" sizes="${o.sizes || '(min-width:900px) 33vw, 100vw'}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+  const base = mediaPath(key, o.name || alt); // nama berkas dari teks alt (SEO)
+  const set = WIDTHS.map(w => `${base}?w=${w} ${w}w`).join(', ');
+  return `<img${o.cls ? ` class="${o.cls}"` : ''} src="${base}?w=960" srcset="${set}" sizes="${o.sizes || '(min-width:900px) 33vw, 100vw'}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
 }
-const ogImg = (c: Ctx, key?: string | null) => `${c.origin}${key ? (/^demo\/[a-z0-9-]+\.webp$/.test(key) ? `/${key}` : `/media/${key}?w=1280`) : '/og-image.png'}`;
+const ogImg = (c: Ctx, key?: string | null, alt?: string | null) => `${c.origin}${key ? (/^demo\/[a-z0-9-]+\.webp$/.test(key) ? `/${key}` : `${mediaPath(key, alt)}?w=1280`) : '/og-image.png'}`;
 
 export function layout(c: Ctx, p: Page): string {
   const site = c.settings.site || {}, name = BRAND.name;
@@ -156,9 +158,9 @@ ${d.related.length ? `<section class="sec"><h2>Tempat terkait</h2><div class="gr
   const geo = p.latitude != null && p.longitude != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.latitude, longitude: p.longitude } } : {};
   const crumbs: Crumb[] = [['Tempat', '/tempat'], ...(d.chain.length ? [[d.chain[0].name, `/wilayah/${d.chain[0].slug}`] as Crumb] : []), [p.title]];
   return { title: p.seo_title || p.title, desc: p.seo_description || p.summary || plain(p.description), active: 'tempat', body, crumbs, canonical: url,
-    image: p.cover_key ? ogImg(c, p.cover_key) : undefined, imageAlt: p.cover_alt || undefined,
+    image: p.cover_key ? ogImg(c, p.cover_key, p.cover_alt) : undefined, imageAlt: p.cover_alt || undefined,
     ld: [{ '@context': 'https://schema.org', '@type': tourist ? 'TouristAttraction' : 'Place', name: p.title, url: c.origin + url, description: p.summary || plain(p.description),
-      ...(p.cover_key ? { image: [ogImg(c, p.cover_key)] } : {}),
+      ...(p.cover_key ? { image: [ogImg(c, p.cover_key, p.cover_alt)] } : {}),
       address: { '@type': 'PostalAddress', ...(p.address ? { streetAddress: p.address } : {}), ...(d.chain.length ? { addressRegion: d.chain[0].name } : {}), addressCountry: 'ID' }, ...geo, dateModified: p.updated_at }] };
 }
 function srcLine(s: { title: string; publisher?: string | null; url?: string | null; source_type?: string | null; accessed_at?: string | null }): string {
@@ -199,7 +201,7 @@ ${cmp.length ? `<section class="sec"><h2>Perbandingan foto</h2>${cmp.map(x => `<
 <div class="tl">${years.map(y => `<section class="ty" id="y${y}"><h2>${y}</h2>${h.filter(e => e.year === y).map(entry).join('')}${gaps.has(y) ? `<p class="gp">Belum ada dokumentasi: ${gaps.get(y)![0] === gaps.get(y)![1] ? gaps.get(y)![0] : `${gaps.get(y)![0]}–${gaps.get(y)![1]}`}</p>` : ''}</section>`).join('')}</div></div>`
     : `<div class="wrap"><header class="ph-h"><h1>Riwayat: ${esc(p.title)}</h1></header>${empty('Belum ada dokumentasi perubahan untuk tempat ini.')}<p><a href="/tempat/${p.slug}">← Kembali ke profil tempat</a></p></div>`;
   return { title: `Riwayat ${p.title}`, desc: `Dokumentasi perubahan ${p.title} dari tahun ke tahun: catatan, foto, dan sumber.`, active: 'tempat', body, noindex: !h.length, canonical: url,
-    crumbs: [['Tempat', '/tempat'], [p.title, `/tempat/${p.slug}`], ['Riwayat']], image: p.cover_key ? ogImg(c, p.cover_key) : undefined };
+    crumbs: [['Tempat', '/tempat'], [p.title, `/tempat/${p.slug}`], ['Riwayat']], image: p.cover_key ? ogImg(c, p.cover_key, p.cover_alt) : undefined };
 }
 
 // ---------- Artikel ----------
@@ -230,7 +232,7 @@ export function articleDetail(c: Ctx, d: { a: any; places: PlaceCard[]; related:
   // Gambar di dalam isi: responsif (srcset), berukuran tetap (tanpa layout shift), dengan alt, keterangan, dan kredit dari menu Media.
   const image = (key: string, alt: string, cap: string) => {
     const m = d.media.get(key), text = [cap || m?.caption, m?.credit && `Foto: ${m.credit}`].filter(Boolean).join(' · ');
-    return `<figure class="pf">${img(key, alt || m?.alt_text, { w: m?.width, h: m?.height, sizes: '(min-width:900px) 760px, 100vw' })}${text ? `<figcaption>${esc(text)}</figcaption>` : ''}</figure>`;
+    return `<figure class="pf">${img(key, alt || m?.alt_text, { name: alt || m?.alt_text || a.title, w: m?.width, h: m?.height, sizes: '(min-width:900px) 760px, 100vw' })}${text ? `<figcaption>${esc(text)}</figcaption>` : ''}</figure>`;
   };
   const doc = renderMd(a.body, { image }), words = doc.words || wordCount(a.body), mins = readMinutes(words);
   const ads = placeAds(doc.blocks, words, c.ads || null);
@@ -246,13 +248,13 @@ ${d.related.length ? `<section class="sec"><h2>Artikel terkait</h2><div class="g
   const section = ARTICLE_LABEL[a.article_type] || a.article_type;
   const extraHead = `${pub ? `<meta property="article:published_time" content="${esc(pub)}">` : ''}${upd ? `<meta property="article:modified_time" content="${esc(upd)}">` : ''}<meta property="article:section" content="${esc(section)}">`;
   return { title: a.seo_title || a.title, desc: a.seo_description || a.excerpt || plain(a.body), active: 'artikel', body, type: 'article', canonical: url, crumbs: [['Artikel', '/artikel'], [a.title]], extraHead, adSlots: ads.slots,
-    image: a.cover_key ? ogImg(c, a.cover_key) : undefined, imageAlt: a.cover_alt || undefined,
+    image: a.cover_key ? ogImg(c, a.cover_key, a.cover_alt) : undefined, imageAlt: a.cover_alt || undefined,
     ld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.excerpt || plain(a.body, 200) || undefined, datePublished: pub || undefined, dateModified: upd || pub || undefined, inLanguage: 'id',
       articleSection: section, wordCount: words, timeRequired: `PT${mins}M`,
       // Penulis selalu ada: nama penulis bila diisi, jika tidak organisasi penerbit (Google mensyaratkan author untuk rich result Article).
       author: a.author_name ? { '@type': 'Person', name: a.author_name } : { '@type': 'Organization', name: BRAND.name, url: c.origin },
       publisher: { '@type': 'Organization', name: BRAND.name, logo: { '@type': 'ImageObject', url: `${c.origin}/android-chrome-512x512.png` } },
-      image: [a.cover_key ? ogImg(c, a.cover_key) : ogImg(c)],
+      image: [a.cover_key ? ogImg(c, a.cover_key, a.cover_alt) : ogImg(c)],
       ...(d.places.length ? { mentions: d.places.map(p => ({ '@type': 'Place', name: p.title, url: `${c.origin}/tempat/${p.slug}` })) } : {}),
       mainEntityOfPage: { '@type': 'WebPage', '@id': c.origin + url } }] };
 }

@@ -1,6 +1,7 @@
 // Umpan artikel: RSS 2.0 (/feed.xml) dan Atom (/atom.xml). Berisi 30 artikel terbit terbaru lengkap dengan isi.
 import { ARTICLE_LABEL, BRAND } from '../../shared/jm';
 import { esc, renderMd, videoLink } from './util';
+import { mediaPath } from '../../shared/media';
 
 type Row = { slug: string; title: string; excerpt: string | null; body: string | null; article_type: string; published_at: string | null; updated_at: string | null; author_name: string | null; cover_key: string | null; cover_alt: string | null };
 const XML = '<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -10,8 +11,8 @@ const rfc = (s: string | null | undefined) => new Date(iso(s)).toUTCString();
 
 // Isi artikel sebagai HTML dengan alamat absolut (pembaca feed tidak tahu domain asal).
 function content(o: string, r: Row): string {
-  const doc = renderMd(r.body, { image: (key, alt, cap) => `<figure><img src="/media/${key}?w=960" alt="${esc(alt)}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`, video: videoLink });
-  const cover = r.cover_key && /^uploads\//.test(r.cover_key) ? `<p><img src="/media/${r.cover_key}?w=960" alt="${esc(r.cover_alt || '')}"></p>` : '';
+  const doc = renderMd(r.body, { image: (key, alt, cap) => `<figure><img src="${mediaPath(key, alt)}?w=960" alt="${esc(alt)}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`, video: videoLink });
+  const cover = r.cover_key && /^uploads\//.test(r.cover_key) ? `<p><img src="${mediaPath(r.cover_key, r.cover_alt)}?w=960" alt="${esc(r.cover_alt || '')}"></p>` : '';
   return (cover + doc.html).replace(/(href|src)="\/(?!\/)/g, `$1="${o}/`);
 }
 const head = (o: string, desc: string) => ({ title: BRAND.name + ' — Artikel', desc, link: o + '/artikel' });
