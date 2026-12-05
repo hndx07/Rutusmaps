@@ -586,14 +586,17 @@ async function handleLead(req: Request, env: Env, ctx: ExecutionContext): Promis
 }
 
 // Ukuran yang boleh diminta lewat ?w=… (daftar tetap agar tidak bisa dipakai membanjiri transformasi/cache).
-const IMG_WIDTHS = [320, 480, 640, 960, 1280, 1600, 1920];
+const IMG_WIDTHS = [320, 480, 640, 960, 1200, 1280, 1600, 1920];
 async function media(req: Request, env: Env, ctx: ExecutionContext, reqKey: string): Promise<Response> {
   // Terima uploads/<uuid>.<ext> (lama) dan uploads/<uuid>/<slug>.<ext> (ramah SEO). Slug diabaikan: semua varian dinormalkan ke kunci R2 yang sama (cache tidak berlipat).
   const mk = /^uploads\/([0-9a-f-]{36})(?:\/[a-z0-9][a-z0-9-]{0,79})?\.(png|jpg|webp|gif)$/.exec(reqKey);
   if (!mk) return new Response('Not found', { status: 404 });
   const key = `uploads/${mk[1]}.${mk[2]}`;
   const url = new URL(req.url), w = Number(url.searchParams.get('w')), acc = req.headers.get('Accept') || '';
-  const fmt = env.IMG_AVIF !== '0' && /image\/avif/.test(acc) ? 'avif' : /image\/webp/.test(acc) ? 'webp' : '';
+  // ?f=jpg dipakai gambar pratinjau tautan (og:image): crawler WhatsApp/Facebook tidak mengirim Accept webp/avif dan menolak gambar besar (~300 KB ke atas),
+  // jadi minta JPEG kecil secara eksplisit alih-alih berkas asli.
+  const forceJpg = url.searchParams.get('f') === 'jpg';
+  const fmt = forceJpg ? 'jpeg' : env.IMG_AVIF !== '0' && /image\/avif/.test(acc) ? 'avif' : /image\/webp/.test(acc) ? 'webp' : '';
   if (env.IMAGES && fmt && IMG_WIDTHS.includes(w) && !key.endsWith('.gif')) { // GIF dibiarkan utuh (bisa beranimasi)
     const ck = new Request(`${url.origin}/media/${key}?w=${w}&f=${fmt}`);
     const hit = await caches.default.match(ck);
@@ -602,11 +605,11 @@ async function media(req: Request, env: Env, ctx: ExecutionContext, reqKey: stri
     if (!src) return new Response('Not found', { status: 404 });
     // Unggahan baru sudah WebP dan lebar aslinya dicatat di metadata R2: bila sudah tidak lebih lebar dari yang diminta, sajikan apa adanya (tanpa transformasi → hemat kuota Cloudflare Images).
     const nat = Number(src.customMetadata?.w) || 0;
-    if (nat && nat <= w && src.httpMetadata?.contentType === 'image/webp') {
+    if (!forceJpg && nat && nat <= w && src.httpMetadata?.contentType === 'image/webp') {
       return new Response(src.body, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept', 'X-Content-Type-Options': 'nosniff' } });
     }
     try {
-      const out = (await env.IMAGES.input(src.body).transform({ width: w, fit: 'scale-down' }).output({ format: `image/${fmt}`, quality: 82 })).response();
+      const out = (await env.IMAGES.input(src.body).transform({ width: w, fit: 'scale-down' }).output({ format: `image/${fmt}`, quality: forceJpg ? 76 : 82 })).response();
       const res = new Response(out.body, { headers: { 'Content-Type': `image/${fmt}`, 'Cache-Control': 'public, max-age=31536000, immutable', Vary: 'Accept', 'X-Content-Type-Options': 'nosniff' } });
       ctx.waitUntil(caches.default.put(ck, res.clone()));
       return res;
