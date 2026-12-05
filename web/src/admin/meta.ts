@@ -2,7 +2,7 @@
 // server tetap yang memutuskan.
 export type Field = [string, string?, any?];
 export type Tab = { label: string; title?: string; sub?: string[]; ro?: boolean; f?: Field[]; print?: string;
-  dash?: boolean; billing?: boolean; pipeline?: boolean; media?: boolean; settings?: boolean; security?: boolean; analytics?: boolean };
+  dash?: boolean; billing?: boolean; pipeline?: boolean; media?: boolean; settings?: boolean; security?: boolean; analytics?: boolean; prompt?: boolean; adminOnly?: boolean };
 export type Perm = Record<string, string>;
 const PUB: Field = ['is_published', 'check'], SORT: Field = ['sort_order', 'number'];
 export const STAGES = ['baru', 'dihubungi', 'discovery', 'proposal', 'negosiasi', 'menang', 'kalah'];
@@ -28,7 +28,7 @@ const LBL: Record<string, string> = { title:'Judul', slug:'Slug (huruf kecil-dan
   visit_hours:'Jam buka', visit_ticket:'Tiket', visit_access:'Akses', visit_facilities:'Fasilitas', visit_contact:'Kontak', visit_updated_at:'Informasi kunjungan diperbarui (kosong = hari ini)',
   publisher:'Penerbit / pemilik', url:'URL', source_type:'Jenis sumber', accessed_at:'Tanggal akses', tagline:'Tagline', contact_email:'Email kontak', adsense_client:'ID penayang AdSense (ca-pub-…)', adsense_slot_tengah:'ID slot iklan tengah artikel (angka)', adsense_slot_akhir:'ID slot iklan akhir artikel (angka)', hero_title:'Judul utama landing', hero_subtitle:'Sub-judul landing', hero_intro:'Paragraf pengantar landing', tile_1_title:'Kartu 1 — judul', tile_1_desc:'Kartu 1 — deskripsi', tile_2_title:'Kartu 2 — judul', tile_2_desc:'Kartu 2 — deskripsi', tile_3_title:'Kartu 3 — judul', tile_3_desc:'Kartu 3 — deskripsi', tile_4_title:'Kartu 4 — judul', tile_4_desc:'Kartu 4 — deskripsi', categories_title:'Judul bagian kategori', map_title:'Judul bagian peta', featured_title:'Judul bagian tempat pilihan', history_title:'Judul bagian dokumentasi', articles_title:'Judul bagian artikel', footer_note:'Catatan footer', summary_:'Ringkasan',
   create:'Buat', update:'Ubah', delete:'Hapus', upload:'Unggah', status_:'Status', admin:'Admin', editor:'Editor', viewer:'Pembaca', success:'Berhasil', failure:'Gagal', denied:'Ditolak' };
-export const GRP: Record<string, string> = { places:'jm', place_history:'jm', categories:'jm', regions:'jm', sources:'jm', articles:'jm', media:'jm', analytics:'jm_stats', settings:'jm_site', audit:'jm_audit' };
+export const GRP: Record<string, string> = { places:'jm', place_history:'jm', categories:'jm', regions:'jm', sources:'jm', articles:'jm', media:'jm', analytics:'jm_stats', settings:'jm_site', audit:'jm_audit', prompt:'jm' };
 export const L = (k: unknown): string => (k == null || k === '' ? '' : LBL[String(k)] || String(k));
 const STATUS: Field = ['status', 'select', ['draft', 'review', 'published', 'archived']];
 export const T: Record<string, Tab> = {
@@ -44,6 +44,7 @@ export const T: Record<string, Tab> = {
   regions: { label:'Wilayah', title:'name', sub:['type','slug'], f:[['name'],['slug'],['type','select',['provinsi','kabupaten','kota','kecamatan']],['parent_id','ref','regions']] },
   sources: { label:'Referensi & Sumber', title:'title', sub:['source_type','publisher'], f:[['title'],['publisher'],['url'],['source_type','select',['buku','jurnal','berita','situs-resmi','arsip','wawancara','pengamatan-lapangan','lainnya']],['accessed_at','date'],['notes','textarea']] },
   media: { label:'Media', media:true },
+  prompt: { label:'Pembuat Prompt', prompt:true, adminOnly:true },
   analytics: { label:'Statistik Pengunjung', analytics:true },
   settings: { label:'SEO & Pengaturan', settings:true },
   audit: { label:'Jejak Audit', title:'summary', sub:['created_at','entity_id'], ro:true, f:[['metadata','textarea']] },

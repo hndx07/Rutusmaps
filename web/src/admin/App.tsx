@@ -5,6 +5,7 @@ import Crud from './Crud';
 import Dashboard from './Dashboard';
 import Analytics from './Analytics';
 import Security from './Security';
+import PromptTool from './PromptTool';
 import { Media, Settings } from './Views';
 import { Icon, TAB_ICON, NAV_GROUPS } from './icons';
 import type { Can, Me } from './types';
@@ -25,7 +26,7 @@ export default function App() {
   if (!me) return <main className="solo">{loading ? <LogoLoader mode="screen" size={120} /> : <><p className="err">{err || 'Akses admin belum terverifikasi.'}</p><button className="g" onClick={() => location.reload()}>Coba lagi / Login ulang</button><button className="g" onClick={logout}>Keluar dari Cloudflare Access</button></>}</main>;
 
   const can: Can = (g, l) => (me.perm?.[g] || '').includes(l);
-  const allowed = (k: string) => k === 'keamanan' ? true : k === 'ringkasan' ? can('jm', 'r') : can(GRP[k], 'r');
+  const allowed = (k: string) => T[k]?.adminOnly ? me.role === 'admin' && can('jm', 'r') : k === 'keamanan' ? true : k === 'ringkasan' ? can('jm', 'r') : can(GRP[k], 'r');
   const cur = allowed(tab) ? tab : Object.keys(T).find(allowed) || 'keamanan';
   const t = T[cur];
   const go = (k: string) => { setTab(k); setDrawer(false); window.scrollTo(0, 0); };
@@ -79,6 +80,7 @@ export default function App() {
               : t.analytics ? <Analytics />
               : t.media ? <Media can={can} />
               : t.settings ? <Settings can={can} />
+              : t.prompt ? <PromptTool />
               : <Crud key={cur} tab={cur} can={can} />}
           </div>
         </main>

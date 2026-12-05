@@ -40,6 +40,7 @@ const P: Record<string, string> = {
   map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   bar: '<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  wand: '<path d="m15 4 5 5L8 21l-5-5z"/><path d="M14 5l5 5M5 3v3M3.5 4.5h3M19 15v3M17.5 16.5h3"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
 };
 
@@ -49,7 +50,7 @@ export function Icon({ n, s = 16 }: { n: string; s?: number }) {
 
 // Ikon per tab (kunci sama dengan T di meta.ts)
 export const TAB_ICON: Record<string, string> = {
-  ringkasan: 'dash', places: 'pin', place_history: 'cal', articles: 'doc', categories: 'tag', regions: 'map', sources: 'link', media: 'image', analytics: 'bar', settings: 'sliders', audit: 'history', keamanan: 'shield',
+  ringkasan: 'dash', places: 'pin', place_history: 'cal', articles: 'doc', categories: 'tag', regions: 'map', sources: 'link', media: 'image', prompt: 'wand', analytics: 'bar', settings: 'sliders', audit: 'history', keamanan: 'shield',
 };
 
 // Pengelompokan menu samping.
@@ -57,5 +58,5 @@ export const NAV_GROUPS: [string, string[]][] = [
   ['Utama', ['ringkasan', 'analytics']],
   ['Konten', ['places', 'place_history', 'articles', 'media']],
   ['Taksonomi & Referensi', ['categories', 'regions', 'sources']],
-  ['Sistem', ['settings', 'audit', 'keamanan']],
+  ['Sistem', ['prompt', 'settings', 'audit', 'keamanan']],
 ];
