@@ -5,6 +5,7 @@ export const BRAND = {
   principle: 'Jelajahi tempatnya, pahami ceritanya, dokumentasikan perubahannya.',
   description: 'Platform eksplorasi geografis, ensiklopedia tempat, dan dokumentasi perubahan Nusantara dari tahun ke tahun.',
   color: '#0078D7',
+  email: 'info@jendela-maps.com', // satu-satunya email kontak publik Jendela Maps (footer & Kebijakan Privasi)
 } as const;
 
 export const STATUSES = ['draft', 'review', 'published', 'archived'] as const;

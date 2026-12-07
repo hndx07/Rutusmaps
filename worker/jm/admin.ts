@@ -9,7 +9,7 @@ import { SOCIALS, normSocial } from '../../shared/social';
 import { findDup, mediaPage, mediaStats, normalize, optimizeBatch, purgeUnused, r2Put, sha256Hex, useLabel, usageOf } from './mediaTools';
 
 export type JmMe = { id: string; email: string; role: string };
-type Kind = 'text' | 'long' | 'num' | 'int' | 'bool' | 'date' | 'enum' | 'ref' | 'url';
+type Kind = 'text' | 'long' | 'num' | 'int' | 'bool' | 'date' | 'datetime' | 'enum' | 'ref' | 'url';
 type Col = { n: string; k: Kind; max?: number; lo?: number; hi?: number; req?: boolean; en?: readonly string[] };
 type Ent = {
   table: string; cols: Col[]; sel: string; from: string; order: string; where: string; titleCol: string; slugFrom?: string; authored?: boolean; published?: boolean; q: string[];
@@ -35,7 +35,7 @@ const ENT: Record<string, Ent> = {
     cols: [T('title', 250, true), T('publisher', 150), { n: 'url', k: 'url', max: 500 }, { n: 'source_type', k: 'enum', en: SOURCE_TYPES }, { n: 'accessed_at', k: 'date' }, { n: 'notes', k: 'long', max: 1000 }] },
   articles: { table: 'articles', titleCol: 'title', slugFrom: 'title', authored: true, published: true, rel: 'articles', q: ['a.title', 'a.slug'],
     sel: 'a.*,m.r2_key AS cover_key,m.alt_text AS cover_alt', from: 'articles a LEFT JOIN media m ON m.id=a.cover_media_id', order: 'a.updated_at DESC', where: 'a',
-    cols: [T('title', 200, true), T('slug', 80), T('excerpt', 300), { n: 'body', k: 'long', max: 100000 }, { n: 'article_type', k: 'enum', en: ARTICLE_TYPES }, ST, T('author_name', 100), { n: 'published_at', k: 'date' }, T('seo_title', 120), T('seo_description', 300)] },
+    cols: [T('title', 200, true), T('slug', 80), T('excerpt', 300), { n: 'body', k: 'long', max: 100000 }, { n: 'article_type', k: 'enum', en: ARTICLE_TYPES }, ST, T('author_name', 100), { n: 'published_at', k: 'datetime' }, T('seo_title', 120), T('seo_description', 300)] },
 };
 export const JM_ENTITIES = new Set([...Object.keys(ENT), 'media', 'site', 'analytics', 'audit', 'overview']);
 
@@ -62,6 +62,12 @@ function clean(ent: Ent, b: Record<string, unknown>, partial: boolean): { v: Rec
       case 'ref': { const s = clip(raw, 64); if (!s && c.req) return { v, err: bad('required', `Kolom "${c.n}" wajib diisi.`) }; v[c.n] = s || null; break; }
       case 'bool': v[c.n] = raw === true || raw === 1 || raw === '1' ? 1 : 0; break;
       case 'date': { const s = clip(raw, 10); if (s && !isDate(s)) return { v, err: bad('date_invalid', `Tanggal "${c.n}" harus berformat YYYY-MM-DD.`) }; v[c.n] = s || null; break; }
+      case 'datetime': { // jadwal terbit: ISO UTC; tanggal saja (YYYY-MM-DD) dianggap 00:00 UTC; waktu mendatang = terjadwal
+        const s = clip(raw, 40); if (!s) { v[c.n] = null; break; }
+        const t = isDate(s) ? Date.parse(s + 'T00:00:00Z') : Date.parse(s);
+        if (Number.isNaN(t) || t < Date.UTC(1990, 0, 1) || t > Date.UTC(2200, 0, 1)) return { v, err: bad('datetime_invalid', `Tanggal & jam \"${c.n}\" tidak valid.`) };
+        v[c.n] = new Date(t).toISOString(); break;
+      }
       case 'num': case 'int': {
         if (raw === '' || raw === null || raw === undefined) { v[c.n] = null; break; }
         const x = Number(raw); if (!Number.isFinite(x) || (c.k === 'int' && !Number.isInteger(x)) || (c.lo !== undefined && x < c.lo) || (c.hi !== undefined && x > c.hi)) return { v, err: bad('number_invalid', `Nilai "${c.n}" tidak valid.`) };
@@ -351,7 +357,8 @@ async function overview(db: D1Database) {
   const [places, history, articles, media, pending] = await Promise.all([by('places'), by('place_history'), by('articles'),
     db.prepare('SELECT COUNT(*) AS n FROM media').first<{ n: number }>(),
     db.prepare(`SELECT * FROM (SELECT 'places' AS kind,id,title,updated_at FROM places WHERE status='review' UNION ALL SELECT 'place_history',id,title,updated_at FROM place_history WHERE status='review' UNION ALL SELECT 'articles',id,title,updated_at FROM articles WHERE status='review') ORDER BY updated_at DESC LIMIT 10`).all<any>()]);
-  return { places, history, articles, media: media?.n || 0, pending: pending.results };
+  const sch = await db.prepare(`SELECT COUNT(*) AS n FROM articles WHERE status='published' AND published_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')`).first<{ n: number }>();
+  return { places, history, articles, scheduled: sch?.n || 0, media: media?.n || 0, pending: pending.results };
 }
 
 // Titik masuk. parts = segmen setelah /api/admin/ ; parts[0] = entitas.

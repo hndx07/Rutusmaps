@@ -122,11 +122,13 @@ export async function relatedPlaces(db: D1Database, p: { id: string; region_id: 
 }
 
 export type ArticleCard = { id: string; title: string; slug: string; excerpt: string | null; article_type: string; published_at: string | null; author_name: string | null; cover_key: string | null; cover_alt: string | null; cover_w: number | null; cover_h: number | null };
+// Artikel tayang = status terbit DAN waktu terbitnya sudah tiba (published_at di masa depan = terjadwal, belum tampil di mana pun).
+const ART_LIVE = "a.status='published' AND (a.published_at IS NULL OR a.published_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
 const ART_COLS = `a.id,a.title,a.slug,a.excerpt,a.article_type,a.published_at,a.author_name,m.r2_key AS cover_key,m.alt_text AS cover_alt,m.width AS cover_w,m.height AS cover_h`;
 const ART_FROM = `FROM articles a LEFT JOIN media m ON m.id=a.cover_media_id`;
 export async function listArticles(db: D1Database, o: { type?: string; page?: number; per?: number; placeId?: string; regionSlug?: string; limit?: number }) {
   const per = o.per || PER_PAGE_PUBLIC, page = Math.max(1, Math.min(10000, Math.floor(o.page || 1)));
-  const w = [`a.status='published'`], args: unknown[] = [];
+  const w = [`${ART_LIVE}`], args: unknown[] = [];
   let cte = '', cteArgs: unknown[] = [];
   if (o.type) { w.push('a.article_type=?'); args.push(o.type); }
   if (o.placeId) { w.push('EXISTS (SELECT 1 FROM article_places ap WHERE ap.article_id=a.id AND ap.place_id=?)'); args.push(o.placeId); }
@@ -139,7 +141,7 @@ export async function listArticles(db: D1Database, o: { type?: string; page?: nu
     .bind(...cteArgs, ...args, o.limit || per, o.limit ? 0 : (page - 1) * per).all<ArticleCard>();
   return { rows: results, total, page, per };
 }
-export const getArticle = (db: D1Database, slug: string) => db.prepare(`SELECT ${ART_COLS},a.body,a.seo_title,a.seo_description,a.updated_at,m.credit AS cover_credit ${ART_FROM} WHERE a.slug=? AND a.status='published'`).bind(slug).first<any>();
+export const getArticle = (db: D1Database, slug: string) => db.prepare(`SELECT ${ART_COLS},a.body,a.seo_title,a.seo_description,a.updated_at,m.credit AS cover_credit ${ART_FROM} WHERE a.slug=? AND ${ART_LIVE}`).bind(slug).first<any>();
 export const articlePlaces = async (db: D1Database, articleId: string): Promise<PlaceCard[]> => attachCats(db, (await db.prepare(
   `SELECT ${CARD_COLS} ${CARD_FROM} JOIN article_places ap ON ap.place_id=p.id WHERE ap.article_id=? AND p.status='published' ORDER BY p.title`).bind(articleId).all<any>()).results);
 
@@ -147,13 +149,13 @@ export const articlePlaces = async (db: D1Database, articleId: string): Promise<
 export async function relatedArticles(db: D1Database, a: { id: string; article_type: string }, n = 3): Promise<ArticleCard[]> {
   const { results } = await db.prepare(`SELECT ${ART_COLS},
       ((SELECT COUNT(*) FROM article_places x JOIN article_places y ON y.place_id=x.place_id WHERE x.article_id=?1 AND y.article_id=a.id)*3 + (a.article_type=?2)) AS score
-    ${ART_FROM} WHERE a.status='published' AND a.id<>?1 ORDER BY score DESC, a.published_at DESC LIMIT ?3`).bind(a.id, a.article_type, n).all<ArticleCard>();
+    ${ART_FROM} WHERE ${ART_LIVE} AND a.id<>?1 ORDER BY score DESC, a.published_at DESC LIMIT ?3`).bind(a.id, a.article_type, n).all<ArticleCard>();
   return results;
 }
 // Artikel sebelum (lebih lama) dan sesudah (lebih baru) menurut urutan terbit.
 export async function adjacentArticles(db: D1Database, a: { id: string; published_at: string | null }): Promise<{ prev: ArticleCard | null; next: ArticleCard | null }> {
   if (!a.published_at) return { prev: null, next: null };
-  const q = (cmp: '<' | '>', dir: 'DESC' | 'ASC') => db.prepare(`SELECT ${ART_COLS} ${ART_FROM} WHERE a.status='published' AND (a.published_at ${cmp} ?1 OR (a.published_at=?1 AND a.id ${cmp} ?2)) ORDER BY a.published_at ${dir}, a.id ${dir} LIMIT 1`).bind(a.published_at, a.id).first<ArticleCard>();
+  const q = (cmp: '<' | '>', dir: 'DESC' | 'ASC') => db.prepare(`SELECT ${ART_COLS} ${ART_FROM} WHERE ${ART_LIVE} AND (a.published_at ${cmp} ?1 OR (a.published_at=?1 AND a.id ${cmp} ?2)) ORDER BY a.published_at ${dir}, a.id ${dir} LIMIT 1`).bind(a.published_at, a.id).first<ArticleCard>();
   const [prev, next] = await Promise.all([q('<', 'DESC'), q('>', 'ASC')]);
   return { prev: prev || null, next: next || null };
 }
@@ -168,7 +170,7 @@ export async function mediaInfo(db: D1Database, keys: string[]): Promise<Map<str
 }
 // Umpan RSS/Atom: artikel terbit terbaru lengkap dengan isi.
 export const feedArticles = async (db: D1Database, n = 30) => (await db.prepare(
-  `SELECT ${ART_COLS},a.body,a.updated_at ${ART_FROM} WHERE a.status='published' ORDER BY a.published_at DESC, a.created_at DESC LIMIT ?`).bind(n).all<any>()).results;
+  `SELECT ${ART_COLS},a.body,a.updated_at ${ART_FROM} WHERE ${ART_LIVE} ORDER BY a.published_at DESC, a.created_at DESC LIMIT ?`).bind(n).all<any>()).results;
 
 export async function siteCounts(db: D1Database): Promise<{ places: number; history: number; regions: number }> {
   const r = await db.prepare(`SELECT
@@ -209,7 +211,7 @@ export async function sitemapData(db: D1Database) {
     db.prepare(`SELECT p.slug,p.updated_at,m.r2_key,m.alt_text,
         EXISTS (SELECT 1 FROM place_history h WHERE h.place_id=p.id AND h.status='published') AS has_history
       FROM places p LEFT JOIN media m ON m.id=p.cover_media_id WHERE p.status='published' ORDER BY p.updated_at DESC LIMIT 45000`).all<any>(),
-    db.prepare(`SELECT a.slug,a.updated_at,m.r2_key,m.alt_text FROM articles a LEFT JOIN media m ON m.id=a.cover_media_id WHERE a.status='published' ORDER BY a.updated_at DESC LIMIT 5000`).all<any>(),
+    db.prepare(`SELECT a.slug,a.updated_at,m.r2_key,m.alt_text FROM articles a LEFT JOIN media m ON m.id=a.cover_media_id WHERE ${ART_LIVE} ORDER BY a.updated_at DESC LIMIT 5000`).all<any>(),
     db.prepare(`SELECT r.slug,
         (WITH RECURSIVE sub(id) AS (SELECT r.id UNION ALL SELECT r2.id FROM regions r2 JOIN sub ON r2.parent_id=sub.id)
          SELECT MAX(p.updated_at) FROM places p WHERE p.status='published' AND p.region_id IN (SELECT id FROM sub)) AS updated_at

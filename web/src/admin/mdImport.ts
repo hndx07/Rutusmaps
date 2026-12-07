@@ -8,11 +8,11 @@ export const MD_IMPORT: Record<string, Spec> = {
   place_history: { judul: ['title', 200], deskripsi: ['description', 20000], 'catatan koreksi': ['correction_note', 500] },
   articles: { ...COMMON, judul: ['title', 200], slug: ['slug', 80], 'kutipan singkat': ['excerpt', 300], isi: ['body', 100000] },
 };
-export type Imported = { fill: Record<string, string>; labels: Record<string, string>; unknown: string[]; over: string[]; review: string[] };
+export type Imported = { fill: Record<string, string>; labels: Record<string, string>; unknown: string[]; over: string[]; review: string[]; report: string };
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 export function parseMd(tab: string, raw: string): Imported {
-  const spec = MD_IMPORT[tab] || {}, out: Imported = { fill: {}, labels: {}, unknown: [], over: [], review: [] };
+  const spec = MD_IMPORT[tab] || {}, out: Imported = { fill: {}, labels: {}, unknown: [], over: [], review: [], report: '' };
   let lines = raw.replace(/\r/g, '').split('\n');
   // buang pagar kode terluar (```markdown … ```) bila AI membungkus keluaran
   while (lines.length && !lines[0].trim()) lines.shift();
@@ -22,6 +22,7 @@ export function parseMd(tab: string, raw: string): Imported {
   const flush = () => {
     if (label === null) return;
     const val = buf.join('\n').trim(), hit = spec[norm(label)];
+    if (norm(label) === 'laporan verifikasi') { if (val && val !== '-') out.report = val; return; } // bukan kolom formulir: hanya untuk dibaca admin
     if (!hit) { out.unknown.push(label); return; }
     if (!val || val === '-') return; // "-" = kolom sengaja kosong
     const [key, max] = hit;

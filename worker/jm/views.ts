@@ -50,7 +50,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=9"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=10"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -64,9 +64,9 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <nav class="nv" id="nv" aria-label="Utama">${nav}</nav></div></header>
 <div class="sbar"><div class="wrap"><form class="sr" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat di Nusantara…" aria-label="Cari tempat" maxlength="80" autocomplete="off"><button aria-label="Cari">⌕</button></form></div></div>
 <main id="isi">${p.body.startsWith('<section class="hero"') ? '' : `<div class="wrap">${bc}</div>`}${p.body}</main>
-<footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}${socialHtml(c.settings.social)}</div>
+<footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}<p class="ft-mail">Email: <a href="mailto:${BRAND.email}">${BRAND.email}</a></p>${socialHtml(c.settings.social)}</div>
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
-<nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a><a href="/kebijakan-privasi">Kebijakan Privasi</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}${site.contact_email ? `<a href="mailto:${esc(site.contact_email)}">Hubungi kami</a>` : ''}</nav></div>
+<nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a><a href="/kebijakan-privasi">Kebijakan Privasi</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}<a href="mailto:${BRAND.email}">Hubungi kami</a></nav></div>
 <div class="wrap cp">© ${new Date().getUTCFullYear()} ${name}. Konten historis dan dokumentasi bersumber dan dikurasi oleh tim editorial.</div>
 <div class="wrap cred"><svg class="cred-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg><span>developed by</span> <a href="https://rutusdev.com" rel="noopener" aria-label="Dikembangkan oleh @hndx07 — rutusdev.com">@hndx07</a></div></footer>
 <script src="/jm-t.js" defer${nn}></script><script src="/jm-embed.js?v=1" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js" defer${nn}></script>` : ''}</body></html>`;
@@ -270,10 +270,10 @@ ${d.related.length ? `<section class="sec"><h2>Artikel terkait</h2><div class="g
 // ---------- Kebijakan Privasi ----------
 export const PRIVACY_UPDATED = '4 Desember 2026';
 export function privacy(c: Ctx): Page {
-  const mail = (c.settings.site || {}).contact_email, name = BRAND.name;
+  const mail = BRAND.email, name = BRAND.name;
   const keep = Math.max(30, Math.min(1500, Number(c.env.ANALYTICS_RETENTION_DAYS) || 400));
   const mapHost = (() => { try { return new URL(c.env.MAP_STYLE_URL || '').hostname.replace(/^tiles\./, ''); } catch { return ''; } })();
-  const contact = mail ? `<a href="mailto:${esc(mail)}">${esc(mail)}</a>` : 'alamat kontak yang tercantum di situs ini';
+  const contact = `<a href="mailto:${mail}">${mail}</a>`;
   const adsSection = c.ads
     ? `<h2 id="iklan">Iklan dan cookie pihak ketiga</h2>
 <p>Situs ini menampilkan iklan melalui Google AdSense pada sebagian halaman artikel. Google dan mitra periklanannya dapat memakai cookie atau pengenal perangkat serupa untuk menayangkan, mengukur, dan (bila Anda setuju) mempersonalisasi iklan, termasuk berdasarkan kunjungan Anda ke situs lain. Cara Google memakai data dari situs mitra dijelaskan di <a href="https://policies.google.com/technologies/partner-sites" rel="noopener" target="_blank">policies.google.com/technologies/partner-sites</a>.</p>

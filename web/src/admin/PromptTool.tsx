@@ -4,6 +4,7 @@ import { Status, useLoad } from './ui';
 import type { Row } from './types';
 
 // Pembuat prompt untuk AI agent. Murni sisi-klien: tidak menyimpan apa pun dan tidak memanggil AI.
+// Prompt menginstruksikan AI bekerja otonom (tanpa konfirmasi), memverifikasi fakta lintas sumber, dan memisahkan opini dari fakta.
 // Tab ini hanya dirender untuk peran admin di App.tsx; kode berada di bundel /admin (di belakang Cloudflare Access), bukan bundel publik.
 type Kind = 'places' | 'place_history' | 'articles';
 const KINDS: [Kind, string][] = [['places', 'Tempat'], ['place_history', 'Dokumentasi Tahunan'], ['articles', 'Artikel & Editorial']];
@@ -25,18 +26,56 @@ const MD_RULES = `ATURAN MARKDOWN (renderer situs hanya mendukung ini, jangan pa
 - Video: HANYA bila saya berikan tautan YouTube/TikTok/Instagram, tulis satu baris sendiri: @[video](https://tautan-persis-dari-saya "keterangan singkat"). Jangan mengarang atau menebak tautan video.
 - DILARANG: HTML, emoji dekoratif, heading H1 di isi, catatan seperti "berikut hasilnya", penjelasan di luar blok keluaran.`;
 
-const HONESTY = `ATURAN KEJUJURAN DATA:
-- Gunakan HANYA fakta yang saya berikan di bagian DATA. Jangan mengarang tahun, nama, angka, kutipan, jam buka, harga, atau koordinat.
-- Bila informasi penting belum ada, tulis penanda [PERLU VERIFIKASI: apa yang kurang] di tempat yang relevan, jangan ditebak.
-- Pisahkan fakta terverifikasi dari tradisi lisan/klaim tak pasti ("menurut tutur setempat…").
+const OPINI_MODES: [string, string][] = [
+  ['auto', 'Otomatis (hanya bila topik membutuhkan)'],
+  ['none', 'Tanpa opini (murni faktual)'],
+  ['options', 'Sertakan pilihan sudut pandang (tanpa memihak)'],
+  ['lean', 'Pilihan sudut pandang + condong ke pilihan penulis'],
+];
+
+const AUTONOM = `ATURAN KERJA (OTONOM, MINIM KONFIRMASI):
+- Kerjakan seluruh tugas dalam SATU balasan. Jangan bertanya balik, jangan meminta konfirmasi/persetujuan, jangan menawarkan "mau saya lanjutkan?", jangan menunggu jawaban saya.
+- Bila ada yang ambigu atau kurang, ambil asumsi paling masuk akal yang paling mudah diperiksa, lanjutkan menulis, lalu catat asumsi itu di Laporan verifikasi. Hal yang tidak bisa dipastikan ditandai [PERLU VERIFIKASI: apa yang kurang] di teks, bukan ditanyakan.
+- Satu-satunya pengecualian: bila nama tempat/topik sama sekali kosong, balas satu kalimat yang hanya meminta itu.`;
+
+const CHECKS: Record<Kind, string> = {
+  places: 'nama resmi & ejaan; wilayah administratif (desa/kelurahan, kecamatan, kabupaten/kota); koordinat cocok dengan alamat/wilayah; tahun berdiri/dibangun dan tokoh; status (mis. cagar budaya) & pengelola; jam buka, tiket, kontak, dan akses dari kanal resmi pengelola/instansi (catat tanggal cek); fasilitas yang benar-benar ada',
+  place_history: 'tanggal/tahun peristiwa dan kesesuaiannya dengan ketepatan tanggal yang dipilih; kondisi sebelum & sesudah; pelaku/pengelola; apakah jenis perubahan benar-benar didukung sumber; urutan waktu tidak saling bertentangan',
+  articles: 'klaim kunci, nama orang/tempat, tahun, angka & statistik beserta tahun datanya; kutipan (hanya bila terverifikasi persis, satu–dua kalimat, lengkap atribusi); keberadaan dan slug tempat yang ditautkan; tidak ada klaim yang hanya bersandar pada satu sumber lemah',
+};
+
+const VERIFY = (kind: Kind) => `ATURAN VERIFIKASI FAKTA (WAJIB, MENYELURUH):
+- DATA dari saya adalah klaim awal, bukan kebenaran mutlak. Periksa semua yang dapat diperiksa: ${CHECKS[kind]}.
+- Bila kamu punya akses penelusuran web/browsing, WAJIB memakainya. Cari minimal dua sumber independen untuk tiap klaim penting. Utamakan sumber primer (instansi pemerintah, pengelola resmi, arsip, publikasi ilmiah, lembaga cagar budaya, BPS), lalu media/penerbit kredibel. Jangan menjadikan satu blog/wiki/forum sebagai satu-satunya dasar.
+- Bila tidak punya akses penelusuran, katakan terus terang di Laporan verifikasi (jangan berpura-pura sudah mengecek) dan tandai semua klaim yang tidak bisa kamu periksa dengan [PERLU VERIFIKASI: …].
+- Data yang mudah berubah (jam, tiket, kontak, akses, status) harus dicek ke sumber resmi terbaru; cantumkan tanggal cek di Laporan verifikasi. Jangan memakai ingatan untuk data seperti ini.
+- Bila sumber saling bertentangan, jangan memilih diam-diam: tulis rentang/versinya di teks ("sumber A menyebut …, sumber B …") dan catat di laporan. Bila DATA dari saya bertentangan dengan sumber yang lebih kuat, ikuti bukti yang lebih kuat dan laporkan perbedaannya.
+- Kamu boleh menambah fakta dari hasil risetmu HANYA bila bersumber jelas dan tercatat di laporan (judul — penerbit — URL — tanggal akses). Jangan mengarang atau menebak tahun, nama, angka, kutipan, jam buka, harga, koordinat, maupun URL. Jangan mengutip dari ingatan tanpa sumber.
+- Beri tingkat keyakinan secara implisit di teks: fakta terverifikasi ditulis tegas; yang hanya satu sumber diberi atribusi; tradisi lisan/klaim tak pasti ditulis "menurut tutur setempat…" atau "disebut dalam sumber X…".
+- Parafrase semua sumber dengan kata-katamu sendiri; jangan menyalin paragraf.
+- Bila DATA kosong, riset sendiri dari nol dengan aturan yang sama.
 - Tulis dalam bahasa Indonesia baku yang enak dibaca, tanpa klise promosi ("surga tersembunyi", "wajib dikunjungi").`;
 
+const OPINI = (v: Record<string, any>) => {
+  const mode = v.opin || 'auto', lean = String(v.lean ?? '').trim(), opts = String(v.opts ?? '').trim();
+  const base = `ATURAN OPINI:
+- Fakta dan opini harus terpisah jelas. Opini hanya boleh berada di bagian "# Pandangan penulis"; bagian lain murni fakta. Kalimat opini diberi penanda sudut pandang ("Menurut penulis…", "Satu pandangan menyebut…"), tidak pernah disajikan sebagai fakta, dan tidak boleh menyelipkan fakta baru yang belum terverifikasi.`;
+  const options = `Tulis "# Pandangan penulis" berisi 2–4 sudut pandang yang masuk akal (pakai opsi dari saya bila ada, tambah bila perlu). Untuk tiap sudut pandang: posisinya, argumen terkuat beserta fakta terverifikasi yang mendukung, dan kelemahan/trade-off-nya. Bersikap adil: jangan memihak dan jangan menyimpulkan mana yang benar.`;
+  const leanTxt = `Setelah semua sudut pandang, tutup dengan sub-bagian "## Pilihan penulis" yang condong ke kecenderungan saya di bawah, beralasan dengan fakta terverifikasi, dan tetap mengakui kelemahan pilihan itu dalam 1–2 kalimat. Jangan menambah kecenderungan yang tidak saya tulis. Bila kecenderungan saya bertentangan dengan fakta terverifikasi, jangan memutar fakta: tulis sebagai opini penulis dengan alasan yang jujur dan catat pertentangannya di Laporan verifikasi.`;
+  const inputs = `${opts ? `\n- Opsi sudut pandang yang ingin dibahas: ${opts}` : ''}${lean ? `\n- Kecenderungan/pilihan pribadi penulis: ${lean}` : '\n- Kecenderungan/pilihan pribadi penulis: (belum ada)'}`;
+  if (mode === 'none') return `${base}\n- MODE: tanpa opini. Jangan menulis bagian "# Pandangan penulis"; jangan menilai, menimbang, atau merekomendasikan. Tetap netral.`;
+  if (mode === 'options') return `${base}\n- MODE: pilihan sudut pandang. ${options}${inputs}`;
+  if (mode === 'lean') return `${base}\n- MODE: pilihan sudut pandang + condong ke pilihan penulis. ${options} ${leanTxt} Bila kecenderungan penulis kosong, perlakukan sebagai mode pilihan sudut pandang dan catat di Laporan verifikasi.${inputs}`;
+  return `${base}\n- MODE: otomatis. Tulis "# Pandangan penulis" HANYA bila topik memuat pertanyaan nilai/pilihan yang diperdebatkan (mis. konservasi vs komersialisasi, perubahan fungsi, kebijakan akses) atau jenis artikel ulasan/tematik. Untuk sejarah murni, data praktis, atau fakta yang tidak diperdebatkan, jangan menambah opini. Bila ditulis: ${options.replace(/^Tulis "# Pandangan penulis" berisi/, 'isinya')}${lean ? ` ${leanTxt}` : ''}${inputs}`;
+};
+
 const FORMAT = (labels: string[]) => `FORMAT KELUARAN (WAJIB):
-Balas dengan SATU blok kode Markdown saja (diawali \`\`\`markdown dan diakhiri \`\`\`), tanpa teks apa pun di luar blok. Di dalamnya, tulis setiap kolom secara berurutan dengan penanda tepat seperti di bawah, satu penanda per baris, isi di baris berikutnya, agar mudah disalin ke kolom formulir admin:
+Balas dengan SATU blok kode Markdown saja (diawali \`\`\`markdown dan diakhiri \`\`\`), tanpa teks apa pun di luar blok (tanpa pembuka, penutup, atau pertanyaan). Di dalamnya, tulis setiap kolom secara berurutan dengan penanda tepat seperti di bawah, satu penanda per baris, isi di baris berikutnya, agar mudah disalin ke kolom formulir admin:
 
-${labels.map(l => `@@ ${l}`).join('\n')}
+${[...labels, 'Laporan verifikasi'].map(l => `@@ ${l}`).join('\n')}
 
-Kolom yang tidak relevan/kosong tetap ditulis penandanya dengan isi "-".`;
+Kolom yang tidak relevan/kosong tetap ditulis penandanya dengan isi "-".
+"@@ Laporan verifikasi" bukan kolom formulir; isinya teks biasa berupa daftar "- " (maksimal sekitar 2.000 karakter) dengan urutan: Metode (apakah kamu benar-benar menelusuri web; tanggal cek) · Terverifikasi · Dikoreksi dari data saya · Konflik antarsumber · Asumsi yang kamu ambil · Sumber tambahan (judul — penerbit — URL — tanggal akses) · Yang masih [PERLU VERIFIKASI].`;
 
 const Lbl = ({ t, children, hint }: { t: string; children: React.ReactNode; hint?: string }) => <label>{t}{children}{hint && <small style={{ color: 'var(--mute)', fontWeight: 400 }}>{hint}</small>}</label>;
 const nm = (rows: Row[] | undefined, ids: string[]) => (rows || []).filter(r => ids.includes(r.id)).map(r => r.name || r.title);
@@ -48,7 +87,7 @@ export default function PromptTool() {
     return o;
   }, []);
   const [kind, setKind] = useState<Kind>('places'), [copied, setCopied] = useState(false);
-  const [v, setV] = useState<Record<string, any>>({ tone: TONES[0], len: LENGTHS[1], artType: 'sejarah', change: 'fasilitas', prec: 'year', cats: [], srcs: [], plc: [] });
+  const [v, setV] = useState<Record<string, any>>({ tone: TONES[0], len: LENGTHS[1], artType: 'sejarah', change: 'fasilitas', prec: 'year', opin: 'auto', lean: '', opts: '', cats: [], srcs: [], plc: [] });
   const set = (k: string, x: unknown) => { setV(p => ({ ...p, [k]: x })); setCopied(false); };
   const text = (k: string, ph = '') => <input value={v[k] ?? ''} placeholder={ph} onChange={e => set(k, e.target.value)} />;
   const area = (k: string, ph = '', rows = 5) => <textarea rows={rows} value={v[k] ?? ''} placeholder={ph} onChange={e => set(k, e.target.value)} />;
@@ -61,10 +100,10 @@ export default function PromptTool() {
     const R = refs.data || {}, line = (l: string, x: unknown) => (String(x ?? '').trim() ? `- ${l}: ${String(x).trim()}` : `- ${l}: (belum ada)`);
     const today = new Date().toISOString().slice(0, 10);
     const srcRows = (R.sources || []).filter(s => (v.srcs as string[]).includes(s.id)).map(s => `  • ${s.title}${s.publisher ? ' — ' + s.publisher : ''}${s.source_type ? ' [' + s.source_type + ']' : ''}${s.url ? ' ' + s.url : ''}`).join('\n');
-    const srcBlock = `- Sumber/referensi yang boleh dirujuk:\n${srcRows || '  (belum ada; jangan menyebut sumber yang tidak tercantum)'}`;
-    const facts = `DATA / FAKTA MENTAH DARI SAYA (satu-satunya bahan fakta):\n${String(v.facts ?? '').trim() || '(belum diisi)'}`;
+    const srcBlock = `- Sumber/referensi dari saya (rujuk lebih dulu; sumber tambahan hasil risetmu boleh dipakai bila kredibel dan kamu laporkan lengkap):\n${srcRows || '  (belum ada; cari sendiri sumber kredibel dan laporkan)'}`;
+    const facts = `DATA / FAKTA MENTAH DARI SAYA (klaim awal yang harus kamu verifikasi):\n${String(v.facts ?? '').trim() || '(belum diisi)'}`;
     const extra = String(v.extra ?? '').trim() ? `\nARAHAN TAMBAHAN: ${String(v.extra).trim()}` : '';
-    const head = 'Kamu adalah penulis editorial & peneliti untuk Jendela Maps, situs peta dan dokumentasi tempat di Indonesia. Hasil tulisanmu akan langsung disalin ke CMS tanpa disunting, jadi patuhi format dengan teliti.';
+    const head = 'Kamu adalah penulis editorial & peneliti untuk Jendela Maps, situs peta dan dokumentasi tempat di Indonesia. Hasil tulisanmu akan langsung disalin ke CMS tanpa disunting, jadi patuhi format dengan teliti, dan kerjakan secara mandiri tanpa meminta konfirmasi.';
 
     if (kind === 'places') {
       const labels = ['Judul', 'Slug', 'Ringkasan', 'Deskripsi', 'Judul SEO', 'Deskripsi SEO', 'Jam buka', 'Tiket', 'Akses', 'Fasilitas', 'Kontak', 'Teks alternatif sampul'];
@@ -79,7 +118,7 @@ BATAS KARAKTER PER KOLOM:
 - Jam buka ≤ 300 · Tiket ≤ 300 · Akses ≤ 500 · Fasilitas ≤ 500 · Kontak ≤ 300 (teks biasa satu baris, tanpa Markdown)
 - Teks alternatif sampul: satu kalimat deskriptif gambar sampul (≤ 140 karakter)
 
-STRUKTUR ANJURAN Deskripsi: pembuka singkat → # Sejarah & latar → # Apa yang bisa dilihat/dilakukan → # Tips berkunjung → # Catatan & sumber. Pakai tabel/daftar hanya bila memang membantu.
+STRUKTUR ANJURAN Deskripsi: pembuka singkat → # Sejarah & latar → # Apa yang bisa dilihat/dilakukan → # Tips berkunjung → # Pandangan penulis (hanya bila mode opini aktif) → # Catatan & sumber. Pakai tabel/daftar hanya bila memang membantu.
 
 IDENTITAS TEMPAT:
 ${line('Nama tempat', v.title)}
@@ -96,7 +135,11 @@ ${srcBlock}
 
 ${facts}${extra}
 
-${HONESTY}
+${AUTONOM}
+
+${VERIFY(kind)}
+
+${OPINI(v)}
 
 ${MD_RULES}
 
@@ -121,13 +164,15 @@ ${line('Tempat', place?.title)}
 ${line('Ketepatan tanggal', dateLbl)}
 ${line('Tanggal dokumentasi', v.date)}
 ${line('Jenis perubahan', v.change)}
-${srcBlock.replace('boleh dirujuk', 'untuk entri ini')}
+${srcBlock}
 
 ${facts}${extra}
 
-${HONESTY}
+${AUTONOM}
 
-${MD_RULES.split('\n').slice(0, 1).concat(MD_RULES.split('\n').slice(2, 3)).join('\n')}
+${VERIFY(kind)}
+
+${MD_RULES.split('\n').slice(0, 1).concat(MD_RULES.split('\n').slice(2, 4)).join('\n')}
 
 ${FORMAT(labels)}`;
     }
@@ -145,7 +190,7 @@ BATAS KARAKTER PER KOLOM:
 - Judul SEO ≤ 60 ideal (maks 120) · Deskripsi SEO 140–160 (maks 300)
 - Teks alternatif sampul: satu kalimat deskriptif (≤ 140 karakter)
 
-STRUKTUR ANJURAN Isi: paragraf pembuka yang menjawab "apa & mengapa penting" → 3–6 bagian ber-judul "# " → penutup/refleksi singkat → "# Sumber & catatan" (hanya sumber yang saya cantumkan).
+STRUKTUR ANJURAN Isi: paragraf pembuka yang menjawab "apa & mengapa penting" → 3–6 bagian ber-judul "# " → "# Pandangan penulis" (hanya bila mode opini aktif) → penutup/refleksi singkat → "# Sumber & catatan" (sumber dari saya + sumber tambahan yang kamu verifikasi).
 
 KONTEKS ARTIKEL:
 ${line('Topik / sudut pandang', v.title)}
@@ -155,7 +200,11 @@ ${srcBlock}
 
 ${facts}${extra}
 
-${HONESTY}
+${AUTONOM}
+
+${VERIFY(kind)}
+
+${OPINI(v)}
 
 ${MD_RULES}
 
@@ -168,11 +217,16 @@ ${FORMAT(labels)}`;
     <Lbl t="Nada tulisan">{sel('tone', TONES)}</Lbl>
     <Lbl t="Panjang">{sel('len', LENGTHS)}</Lbl>
   </>;
+  const opini = kind !== 'place_history' && <>
+    <Lbl t="Opini penulis" hint="Opini selalu dipisah dari fakta, di bagian “Pandangan penulis”.">{sel('opin', OPINI_MODES)}</Lbl>
+    {(v.opin === 'options' || v.opin === 'lean' || v.opin === 'auto') && <Lbl t="Opsi sudut pandang yang ingin dibahas (opsional, satu per baris)">{area('opts', 'Contoh: pelestarian ketat\nwisata terbatas berbasis warga', 3)}</Lbl>}
+    {(v.opin === 'lean' || v.opin === 'auto') && <Lbl t="Kecenderungan / pilihan pribadi penulis (opsional)" hint={v.opin === 'auto' ? 'Dipakai hanya bila AI memutuskan topik ini perlu opini.' : 'AI akan condong ke pilihan ini, tetap jujur pada fakta.'}>{area('lean', 'Contoh: condong ke pelestarian; menurut saya akses harus dibatasi demi konservasi.', 3)}</Lbl>}
+  </>;
 
   return (
     <>
       <h1>Pembuat Prompt</h1>
-      <p style={{ color: 'var(--dim)' }}>Khusus admin, tidak tampil ke publik. Pilih jenis konten, isi data, salin prompt ke AI agent. Hasilnya berupa blok Markdown berpenanda <code>@@ Nama Kolom</code> yang tinggal disalin ke kolom formulir yang sama.</p>
+      <p style={{ color: 'var(--dim)' }}>Khusus admin, tidak tampil ke publik. Pilih jenis konten, isi data, salin prompt ke AI agent. AI bekerja mandiri (tanpa bertanya balik), memverifikasi data dari berbagai sumber, dan menjawab dengan blok Markdown berpenanda <code>@@ Nama Kolom</code> plus <code>@@ Laporan verifikasi</code>.</p>
       <Status err={refs.err} loading={!refs.data} />
       {refs.data && <>
         <form>
@@ -207,15 +261,16 @@ ${FORMAT(labels)}`;
             {multi('plc', 'places')}
           </>}
           {multi('srcs', 'sources')}
-          <Lbl t="Fakta mentah / catatan lapangan" hint="Tempel semua yang kamu tahu: tahun, nama, cerita, hasil survei. AI dilarang menambah fakta di luar ini.">{area('facts', 'Contoh: Dibangun 1913 oleh … Direnovasi 2018 … Pengelola: …', 9)}</Lbl>
+          <Lbl t="Fakta mentah / catatan lapangan" hint="Tempel semua yang kamu tahu: tahun, nama, cerita, hasil survei. AI akan memverifikasinya dan hanya menambah fakta bila ada sumber yang tercatat.">{area('facts', 'Contoh: Dibangun 1913 oleh … Direnovasi 2018 … Pengelola: …', 9)}</Lbl>
           {common}
+          {opini}
           <Lbl t="Arahan tambahan (opsional)">{area('extra', 'Contoh: tekankan aspek konservasi; sebut perbandingan dengan situs sejenis.', 3)}</Lbl>
         </form>
         <form>
           <b>3. Prompt siap salin <span className="dim" style={{ fontWeight: 400, fontSize: 12 }}>· {words.toLocaleString('id-ID')} kata</span></b>
           <textarea id="pt-out" readOnly rows={18} value={prompt} onFocus={e => e.currentTarget.select()} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 12.5, lineHeight: 1.5 }} />
           <div><button type="button" onClick={copy}>{copied ? 'Tersalin ✓' : 'Salin prompt'}</button></div>
-          <p className="dim">Tempel ke AI agent, lalu salin isi tiap penanda <code>@@</code> ke kolom yang sesuai. Periksa semua penanda [PERLU VERIFIKASI] sebelum status diubah ke Terbit.</p>
+          <p className="dim">Tempel ke AI agent (lebih baik yang punya akses web), lalu tempel seluruh balasannya ke kotak “Isi otomatis dari Markdown” di formulir. Baca Laporan verifikasi dan tuntaskan semua penanda [PERLU VERIFIKASI] sebelum status diubah ke Terbit.</p>
         </form>
       </>}
     </>

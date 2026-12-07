@@ -10,8 +10,14 @@ const parseItems = (txt: string) => txt.split('\n').map(l => l.split('|').map(x 
   desc: a[0], qty: Number((a[1] || '1').replace(',', '.').replace(/[^\d.]/g, '')) || 1, price: Number((a[2] || '0').replace(/[^\d]/g, '')) || 0 }));
 const parseGallery = (txt: string) => txt.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0]).map(a => ({ object_key: a[0], alt_text: a[1] || '', comparison_group: a[2] || '', caption: a[3] || '', credit: a[4] || '' }));
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+// ISO UTC (server) <-> nilai input datetime-local (zona waktu perangkat admin)
+const toLocal = (s: unknown) => { const d = new Date(String(s || '')); return s && !Number.isNaN(+d) ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}` : ''; };
+const toIso = (s: unknown) => { const d = new Date(String(s || '')); return s && !Number.isNaN(+d) ? d.toISOString() : null; };
+const future = (s: unknown) => !!s && Date.parse(String(s)) > Date.now();
+
 function sub(t: Tab, r: Row): string {
-  const base = (t.sub || []).map(k => L(r[k])).filter(Boolean).join(' · ');
+  const base = (t.sub || []).map(k => k === 'status' && r.status === 'published' && future(r.published_at) ? 'Terjadwal · tayang ' + toLocal(r.published_at).replace('T', ' ') : L(r[k])).filter(Boolean).join(' · ');
   return base || (r.status ? L(r.status) : r.is_published === false ? 'Draf' : '') + (r.published_at ? ' · terbit ' + String(r.published_at).slice(0, 10) : '');
 }
 
@@ -98,6 +104,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
     const o: Record<string, any> = {};
     for (const [k, ty, opt] of fields) {
       o[k] = ty === 'check' ? !!r[k]
+        : ty === 'datetime' ? toLocal(r[k])
         : ty === 'multi' ? (Array.isArray(r[k]) ? r[k] : [])
         : ty === 'gallery' ? (r.gallery || []).map((x: Row) => [x.object_key, x.alt_text || '', x.comparison_group || '', x.caption || '', x.credit || ''].join(' | ').replace(/(\s\|\s)+$/, '')).join('\n')
         : ty === 'items' ? (r.items || []).map((x: Row) => `${x.desc} | ${x.qty} | ${x.price}`).join('\n')
@@ -108,7 +115,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
   });
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const set = (k: string, x: unknown) => setV(p => ({ ...p, [k]: x }));
-  const [imp, setImp] = useState(''), [impMsg, setImpMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [imp, setImp] = useState(''), [impMsg, setImpMsg] = useState<{ ok: boolean; t: string } | null>(null), [rep, setRep] = useState('');
   const runImport = () => {
     const r = parseMd(tab, imp), n = Object.keys(r.fill).length;
     if (!n) { setImpMsg({ ok: false, t: 'Tidak ada penanda @@ yang cocok. Pastikan teks memakai format "@@ Nama Kolom" dari Pembuat Prompt.' + (r.unknown.length ? ' Label tidak dikenal: ' + r.unknown.join(', ') + '.' : '') }); return; }
@@ -117,13 +124,13 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
     if (r.review.length) parts.push('Perlu verifikasi sebelum terbit: ' + r.review.join(', ') + '.');
     if (r.over.length) parts.push('Melebihi batas dan akan dipotong server: ' + r.over.join(', ') + '.');
     if (r.unknown.length) parts.push('Diabaikan (tidak ada kolomnya): ' + r.unknown.join(', ') + '.');
-    setImpMsg({ ok: !r.over.length, t: parts.join(' ') }); setImp('');
+    setImpMsg({ ok: !r.over.length, t: parts.join(' ') }); setRep(r.report); setImp('');
   };
   const guard = async (fn: () => Promise<void>) => { setErr(''); setBusy(true); try { await fn(); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); } };
 
   const submit = (e: FormEvent) => { e.preventDefault(); guard(async () => {
     const o: Record<string, unknown> = {};
-    for (const [k, ty] of fields) o[k] = ty === 'gallery' ? parseGallery(v[k]) : ty === 'items' ? parseItems(v[k]) : ty === 'check' ? !!v[k] : ty === 'number' ? (v[k] === '' || v[k] == null ? null : Number(v[k])) : v[k];
+    for (const [k, ty] of fields) o[k] = ty === 'gallery' ? parseGallery(v[k]) : ty === 'items' ? parseItems(v[k]) : ty === 'check' ? !!v[k] : ty === 'datetime' ? toIso(v[k]) : ty === 'number' ? (v[k] === '' || v[k] == null ? null : Number(v[k])) : v[k];
     await api(r.id ? `${tab}/${r.id}` : tab, { method: r.id ? 'PATCH' : 'POST', json: o });
     onSaved();
   }); };
@@ -169,7 +176,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
         <input value={v[k]} placeholder="uploads/…" onChange={e => set(k, e.target.value)} />
         <input type="file" accept="image/*" onChange={pickImage(k, false)} />
       </label>);
-    return <label key={k}>{L(k)}<input type={ty} step={ty === 'number' ? 'any' : undefined} value={v[k] ?? ''} onChange={e => set(k, e.target.value)} /></label>;
+    return <label key={k}>{L(k)}<input type={ty === 'datetime' ? 'datetime-local' : ty} step={ty === 'number' ? 'any' : undefined} value={v[k] ?? ''} onChange={e => set(k, e.target.value)} /></label>;
   };
 
   return (
@@ -177,10 +184,11 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
       {!ro && MD_IMPORT[tab] && (
         <fieldset className="plain">
           <label>Isi otomatis dari Markdown (tempel keluaran AI berpenanda @@ Nama Kolom)
-            <textarea rows={5} value={imp} placeholder={'@@ Judul\nNama tempat\n@@ Ringkasan\n…'} onChange={e => { setImp(e.target.value); setImpMsg(null); }} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 13 }} />
+            <textarea rows={5} value={imp} placeholder={'@@ Judul\nNama tempat\n@@ Ringkasan\n…'} onChange={e => { setImp(e.target.value); setImpMsg(null); setRep(''); }} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 13 }} />
           </label>
           <div><button type="button" className="g" disabled={!imp.trim() || busy} onClick={runImport}>Isi kolom otomatis</button></div>
           {impMsg && <p className={impMsg.ok ? 'ok' : 'err'}>{impMsg.t}</p>}
+          {rep && <details open><summary>Laporan verifikasi AI (tidak disimpan)</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 12.5 }}>{rep}</pre></details>}
         </fieldset>
       )}
       <fieldset className="plain" disabled={ro || busy}>{fields.map(input)}</fieldset>

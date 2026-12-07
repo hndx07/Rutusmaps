@@ -152,3 +152,4 @@ html.ads-on .ad{display:block}.ad.empty{display:none!important}
 .pol h2{font-size:1.25rem}
 @media print{.ad,.ck{display:none!important}}
 .ft-soc{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.ft-soc a{display:inline-flex;width:38px;height:38px;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;transition:background .2s,transform .2s}.ft-soc a:hover,.ft-soc a:focus-visible{background:rgba(255,255,255,.32);transform:translateY(-2px)}
+.ft .ft-mail{margin:12px 0 0;font-size:.92rem;overflow-wrap:anywhere}.ft .ft-mail a{font-weight:600;text-decoration:underline;text-underline-offset:3px}

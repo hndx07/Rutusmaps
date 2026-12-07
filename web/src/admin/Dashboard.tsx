@@ -21,7 +21,7 @@ export default function Dashboard({ can, onNav }: { can: Can; onNav: (k: string)
       <div className="qa">{can('jm', 'w') && <button onClick={() => onNav('places')}><Icon n="plus" s={14} />Tambah Tempat</button>}{can('jm', 'w') && <button className="dk" onClick={() => onNav('place_history')}><Icon n="plus" s={14} />Catat Perubahan</button>}</div></div>
     <div className="kpis">{cards.map(([l, k, c, ic]) => (
       <button key={k} className="kpi" style={{ textAlign: 'left' }} onClick={() => onNav(k)}><div className="kh"><small>{l}</small><span className="chip green"><Icon n={ic} /></span></div>
-        <b>{n(c, 'published')}</b><span>terbit · {n(c, 'draft')} draf · {n(c, 'review')} review · {n(c, 'archived')} arsip</span></button>))}
+        <b>{n(c, 'published') - (k === 'articles' ? o.scheduled || 0 : 0)}</b><span>terbit · {k === 'articles' && o.scheduled ? `${o.scheduled} terjadwal · ` : ''}{n(c, 'draft')} draf · {n(c, 'review')} review · {n(c, 'archived')} arsip</span></button>))}
       <div className="kpi"><div className="kh"><small>Media</small><span className="chip blue"><Icon n="image" /></span></div><b>{o.media}</b><span>berkas foto</span></div></div>
     {ms.data && <section className="box" style={{ marginBottom: 18 }}><h3><Icon n="image" />Penyimpanan media</h3><StorageMeter st={ms.data} />
       <p className="dim">{ms.data.unused.count} gambar tidak terpakai ({bytes(ms.data.unused.bytes)}) · {ms.data.heavy.count} belum dioptimalkan · {ms.data.dup.files} duplikat · <a href="#media" onClick={e => { e.preventDefault(); onNav('media'); }}>Kelola media →</a></p></section>}
