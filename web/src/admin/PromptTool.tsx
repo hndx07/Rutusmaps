@@ -114,7 +114,7 @@ export default function PromptTool() {
     const head = 'Kamu adalah penulis editorial & peneliti untuk Jendela Maps, situs peta dan dokumentasi tempat di Indonesia. Hasil tulisanmu akan langsung disalin ke CMS tanpa disunting, jadi patuhi format dengan teliti, dan kerjakan secara mandiri tanpa meminta konfirmasi.';
 
     if (kind === 'places') {
-      const labels = ['Judul', 'Slug', 'Ringkasan', 'Deskripsi', 'Judul SEO', 'Deskripsi SEO', 'Jam buka', 'Tiket', 'Akses', 'Fasilitas', 'Kontak', 'Teks alternatif sampul'];
+      const labels = ['Judul', 'Slug', 'Ringkasan', 'Deskripsi', 'Alamat', 'Wilayah', 'Lintang', 'Bujur', 'Kategori', 'Sumber / referensi profil', 'Judul SEO', 'Deskripsi SEO', 'Jam buka', 'Tiket', 'Akses', 'Fasilitas', 'Kontak', 'Teks alternatif sampul'];
       return `${head}
 
 TUGAS: Tulis profil lengkap sebuah TEMPAT untuk halaman tempat. Nada: ${v.tone}. Panjang kolom Deskripsi: ${v.len}. Tanggal hari ini: ${today}.
@@ -122,9 +122,11 @@ TUGAS: Tulis profil lengkap sebuah TEMPAT untuk halaman tempat. Nada: ${v.tone}.
 BATAS KARAKTER PER KOLOM:
 - Judul ≤ 160 · Slug ≤ 80 (huruf kecil-dan-minus, tanpa spasi/aksen) · Ringkasan ≤ 400 (2–3 kalimat pembuka, tanpa Markdown)
 - Deskripsi = Markdown (aturan di bawah), jangan ulang Ringkasan mentah-mentah
+- Alamat ≤ 500; Wilayah harus sama persis dengan salah satu nama wilayah yang tersedia di CMS; Kategori dan Sumber / referensi profil harus memakai nama yang sudah ada di daftar CMS, dipisahkan koma. Jangan membuat nama kategori/sumber baru.
+- Lintang dan Bujur: koordinat WGS84 lokasi utama, angka desimal terverifikasi; jika tidak pasti tulis "-" pada keduanya.
 - Judul SEO ≤ 60 ideal (maks 120) · Deskripsi SEO 140–160 (maks 300)
 - Jam buka ≤ 300 · Tiket ≤ 300 · Akses ≤ 500 · Fasilitas ≤ 500 · Kontak ≤ 300 (teks biasa satu baris, tanpa Markdown)
-- Teks alternatif sampul: satu kalimat deskriptif gambar sampul (≤ 140 karakter)
+- Teks alternatif sampul: satu kalimat deskriptif gambar sampul (≤ 140 karakter). Jangan membuat URL atau kunci uploads untuk Gambar sampul; file gambar tetap diunggah manual oleh admin.
 
 STRUKTUR ANJURAN Deskripsi: pembuka kontekstual yang khas → # Sejarah & latar → # Apa yang bisa dilihat/dilakukan → # Tips berkunjung → # Pandangan penulis (hanya bila mode opini aktif) → # Catatan & sumber. Pakai tabel/daftar hanya bila memang membantu.
 
@@ -136,6 +138,10 @@ ${line('Alamat', v.address)}
 ${line('Wilayah', nm(R.regions, v.region ? [v.region] : []).join(', '))}
 ${line('Koordinat (lintang, bujur)', [v.lat, v.lng].filter(Boolean).join(', '))}
 ${line('Kategori', nm(R.categories, v.cats).join(', '))}
+${line('Pilihan nama wilayah yang valid di CMS', (R.regions || []).map(r => r.name).join('; '))}
+${line('Pilihan kategori yang valid di CMS', (R.categories || []).map(r => r.name).join('; '))}
+${line('Pilihan sumber yang valid di CMS', (R.sources || []).map(r => r.title).join('; '))}
+${line('Sumber / referensi profil', (R.sources || []).filter(s => (v.srcs as string[]).includes(s.id)).map(s => s.title).join(', '))}
 ${line('Jam buka (dari saya)', v.hours)}
 ${line('Tiket (dari saya)', v.ticket)}
 ${line('Akses (dari saya)', v.access)}
@@ -189,7 +195,7 @@ ${MD_RULES.split('\n').slice(0, 1).concat(MD_RULES.split('\n').slice(2, 4)).join
 ${FORMAT(labels)}`;
     }
 
-    const labels = ['Judul', 'Slug', 'Kutipan singkat', 'Isi', 'Lintang', 'Bujur', 'Judul SEO', 'Deskripsi SEO', 'Teks alternatif sampul'];
+    const labels = ['Judul', 'Slug', 'Kutipan singkat', 'Isi', 'Lintang', 'Bujur', 'Jenis artikel', 'Penulis', 'Tempat terkait', 'Judul SEO', 'Deskripsi SEO', 'Teks alternatif sampul'];
     const related = nm(R.places, v.plc);
     return `${head}
 
@@ -202,6 +208,7 @@ BATAS KARAKTER PER KOLOM:
 - Judul SEO ≤ 60 ideal (maks 120) · Deskripsi SEO 140–160 (maks 300)
 - Teks alternatif sampul: satu kalimat deskriptif (≤ 140 karakter)
 - Lintang dan Bujur: koordinat WGS84 lokasi utama yang benar-benar dibahas; telusuri/verifikasi dari sumber peta tepercaya (mis. OpenStreetMap), format angka desimal, lintang -90..90 dan bujur -180..180. Jangan menebak. Jika lokasi tidak dapat dipastikan, isi kedua kolom dengan "-".
+- Jenis artikel: tulis persis "${v.artType}". Penulis ≤ 160 karakter. Tempat terkait harus berupa nama persis dari daftar tempat yang tersedia di CMS, dipisahkan koma; jika tidak ada yang cocok, isi "-". Jangan membuat ID atau nama tempat baru.
 
 STRUKTUR ANJURAN Isi: paragraf pembuka kontekstual yang memperlihatkan persoalan, situasi, atau detail paling relevan dan menjelaskan mengapa topik penting → 3–6 bagian ber-judul "# " → "# Pandangan penulis" (hanya bila mode opini aktif) → penutup/refleksi singkat → "# Sumber & catatan" (sumber dari saya + sumber tambahan yang kamu verifikasi).
 
@@ -211,6 +218,7 @@ KONTEKS ARTIKEL:
 ${line('Topik / sudut pandang', v.title)}
 ${line('Penulis (bylines)', v.author)}
 ${line('Tempat terkait (tautkan secara wajar di teks bila ada slug-nya)', related.join(', '))}
+${line('Pilihan nama tempat yang valid di CMS', (R.places || []).map(p => p.title).join('; '))}
 ${line('Lokasi utama artikel (alamat/kawasan yang menjadi fokus)', v.location)}
 ${srcBlock}
 

@@ -117,7 +117,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
   const set = (k: string, x: unknown) => setV(p => ({ ...p, [k]: x }));
   const [imp, setImp] = useState(''), [impMsg, setImpMsg] = useState<{ ok: boolean; t: string } | null>(null), [rep, setRep] = useState('');
   const runImport = () => {
-    const r = parseMd(tab, imp), n = Object.keys(r.fill).length;
+    const r = parseMd(tab, imp, refs), n = Object.keys(r.fill).length;
     if (!n) { setImpMsg({ ok: false, t: 'Tidak ada penanda @@ yang cocok. Pastikan teks memakai format "@@ Nama Kolom" dari Pembuat Prompt.' + (r.unknown.length ? ' Label tidak dikenal: ' + r.unknown.join(', ') + '.' : '') }); return; }
     setV(p => ({ ...p, ...r.fill }));
     const parts = [`${n} kolom terisi (${Object.values(r.labels).join(', ')}). Periksa lalu klik Simpan.`];
