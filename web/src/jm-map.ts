@@ -38,6 +38,6 @@ if (el) {
   function popup(f: Feature<Point>) {
     const p = f.properties || {};
     new maplibregl.Popup({ offset: 12 }).setLngLat(f.geometry.coordinates as [number, number])
-      .setHTML(`<strong>${esc(p.title)}</strong><br>${p.cat ? esc(p.cat) + (p.region ? ' · ' : '') : ''}${esc(p.region)}<br><a href="/tempat/${encodeURIComponent(p.slug)}">Buka halaman tempat →</a>`).addTo(map);
+      .setHTML(`<strong>${esc(p.title)}</strong><br>${p.cat ? esc(p.cat) + (p.region ? ' · ' : '') : ''}${esc(p.region)}<br><a href="${p.kind === 'article' ? '/artikel/' : '/tempat/'}${encodeURIComponent(p.slug)}">${p.kind === 'article' ? 'Buka artikel' : 'Buka halaman tempat'} →</a>`).addTo(map);
   }
 }

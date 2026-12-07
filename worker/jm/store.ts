@@ -186,7 +186,10 @@ export async function mapPoints(db: D1Database, o: { categories?: string[]; regi
       (SELECT c.name FROM place_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.place_id=p.id ORDER BY c.name LIMIT 1) AS cat,
       (SELECT c.slug FROM place_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.place_id=p.id ORDER BY c.name LIMIT 1) AS cat_slug
     ${CARD_FROM} WHERE ${f.sql} AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL LIMIT 5000`).bind(...f.cteArgs, ...f.args).all<any>();
-  return results;
+  const articleRows = (o.categories?.length || o.region) ? [] : (await db.prepare(`SELECT a.slug,a.title,a.latitude AS lat,a.longitude AS lon,
+      'Artikel' AS region, 'Artikel' AS cat, 'artikel' AS cat_slug, 'article' AS kind
+    FROM articles a WHERE a.status='published' AND a.latitude IS NOT NULL AND a.longitude IS NOT NULL LIMIT 2000`).all<any>()).results;
+  return [...results.map((r: any) => ({ ...r, kind: 'place' })), ...articleRows];
 }
 export const suggest = async (db: D1Database, q: string) => (await db.prepare(
   `SELECT title,slug FROM places WHERE status='published' AND title LIKE ? ESCAPE '\\' ORDER BY title COLLATE NOCASE LIMIT 8`).bind(`%${likeEsc(q)}%`).all<{ title: string; slug: string }>()).results;

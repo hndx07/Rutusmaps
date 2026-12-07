@@ -51,7 +51,7 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
     if (method !== 'GET') return json({ error: 'method' }, 405);
     if (parts[2] === 'map') {
       const rows = await S.mapPoints(env.DB, { categories: slugOf(sp.get('kategori')) ? [sp.get('kategori')!] : undefined, region: slugOf(sp.get('wilayah')) });
-      return json({ type: 'FeatureCollection', features: rows.map(r => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [r.lon, r.lat] }, properties: { slug: r.slug, title: r.title, region: r.region, cat: r.cat, cat_slug: r.cat_slug } })) }, 200, { 'Cache-Control': 'public, max-age=60' });
+      return json({ type: 'FeatureCollection', features: rows.map(r => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [r.lon, r.lat] }, properties: { slug: r.slug, title: r.title, region: r.region, cat: r.cat, cat_slug: r.cat_slug, kind: r.kind || 'place' } })) }, 200, { 'Cache-Control': 'public, max-age=60' });
     }
     if (parts[2] === 'suggest') {
       const q = (sp.get('q') || '').trim().slice(0, 60);

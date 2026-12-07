@@ -35,7 +35,7 @@ const ENT: Record<string, Ent> = {
     cols: [T('title', 250, true), T('publisher', 150), { n: 'url', k: 'url', max: 500 }, { n: 'source_type', k: 'enum', en: SOURCE_TYPES }, { n: 'accessed_at', k: 'date' }, { n: 'notes', k: 'long', max: 1000 }] },
   articles: { table: 'articles', titleCol: 'title', slugFrom: 'title', authored: true, published: true, rel: 'articles', q: ['a.title', 'a.slug'],
     sel: 'a.*,m.r2_key AS cover_key,m.alt_text AS cover_alt', from: 'articles a LEFT JOIN media m ON m.id=a.cover_media_id', order: 'a.updated_at DESC', where: 'a',
-    cols: [T('title', 200, true), T('slug', 80), T('excerpt', 300), { n: 'body', k: 'long', max: 100000 }, { n: 'article_type', k: 'enum', en: ARTICLE_TYPES }, ST, T('author_name', 100), { n: 'published_at', k: 'datetime' }, T('seo_title', 120), T('seo_description', 300)] },
+    cols: [T('title', 200, true), T('slug', 80), T('excerpt', 300), { n: 'body', k: 'long', max: 100000 }, { n: 'article_type', k: 'enum', en: ARTICLE_TYPES }, { n: 'latitude', k: 'num', lo: -90, hi: 90 }, { n: 'longitude', k: 'num', lo: -180, hi: 180 }, ST, T('author_name', 100), { n: 'published_at', k: 'datetime' }, T('seo_title', 120), T('seo_description', 300)] },
 };
 export const JM_ENTITIES = new Set([...Object.keys(ENT), 'media', 'site', 'analytics', 'audit', 'overview']);
 
@@ -258,7 +258,7 @@ async function write(req: Request, env: JmEnv, me: JmMe, name: string, id: strin
     } else { if (!Number.isInteger(m.year)) return bad('required', 'Isi tahun atau tanggal dokumentasi.'); v.documented_at = String(m.year); v.date_precision = 'year'; }
     if (typeof v.year === 'number' && (v.year < 1000 || v.year > 2200)) return bad('number_invalid', 'Tahun tidak valid.');
   }
-  if (name === 'places') {
+  if (name === 'places' || name === 'articles') {
     const m = { ...merged, ...v } as Record<string, any>;
     if ((m.latitude == null) !== (m.longitude == null)) return bad('coords', 'Isi lintang dan bujur bersamaan, atau kosongkan keduanya.');
     const visit = ['visit_hours', 'visit_ticket', 'visit_access', 'visit_facilities', 'visit_contact'];

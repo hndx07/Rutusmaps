@@ -38,7 +38,7 @@ export const T: Record<string, Tab> = {
     ['visit_hours'],['visit_ticket'],['visit_access'],['visit_facilities'],['visit_contact'],['visit_updated_at','date']] },
   place_history: { label:'Dokumentasi Tahunan', title:'title', sub:['place_title','documented_at','change_type','status'], f:[['place_id','ref','places'],['date_precision','select',['year','month','day']],['documented_at'],['year','number'],['title'],['description','markdown'],
     ['change_type','select',['fasilitas','akses','kondisi-fisik','fungsi','konservasi','lingkungan','lainnya']],['source_id','ref','sources'],['gallery','gallery'],['correction_note','textarea'],STATUS] },
-  articles: { label:'Artikel & Editorial', title:'title', sub:['article_type','status'], f:[['title'],['slug'],['excerpt','textarea'],['article_type','select',['sejarah','cerita-lokal','ulasan','panduan','tematik']],['body','markdown'],['place_ids','multi','places'],
+  articles: { label:'Artikel & Editorial', title:'title', sub:['article_type','status'], f:[['title'],['slug'],['excerpt','textarea'],['article_type','select',['sejarah','cerita-lokal','ulasan','panduan','tematik']],['body','markdown'],['place_ids','multi','places'],['latitude','number'],['longitude','number'],
     ['cover_key','image'],['cover_alt'],['author_name'],['published_at','datetime'],STATUS,['seo_title'],['seo_description']] },
   categories: { label:'Kategori', title:'name', sub:['slug'], f:[['name'],['slug'],['description','textarea'],['parent_id','ref','categories']] },
   regions: { label:'Wilayah', title:'name', sub:['type','slug'], f:[['name'],['slug'],['type','select',['provinsi','kabupaten','kota','kecamatan']],['parent_id','ref','regions']] },

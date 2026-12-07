@@ -6,7 +6,7 @@ export const MD_IMPORT: Record<string, Spec> = {
   places: { ...COMMON, judul: ['title', 160], slug: ['slug', 80], ringkasan: ['summary', 400], deskripsi: ['description', 40000],
     'jam buka': ['visit_hours', 300], tiket: ['visit_ticket', 300], akses: ['visit_access', 500], fasilitas: ['visit_facilities', 500], kontak: ['visit_contact', 300] },
   place_history: { judul: ['title', 200], deskripsi: ['description', 20000], 'catatan koreksi': ['correction_note', 500] },
-  articles: { ...COMMON, judul: ['title', 200], slug: ['slug', 80], 'kutipan singkat': ['excerpt', 300], isi: ['body', 100000] },
+  articles: { ...COMMON, judul: ['title', 200], slug: ['slug', 80], 'kutipan singkat': ['excerpt', 300], isi: ['body', 100000], lintang: ['latitude', 30], bujur: ['longitude', 30] },
 };
 export type Imported = { fill: Record<string, string>; labels: Record<string, string>; unknown: string[]; over: string[]; review: string[]; report: string };
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();

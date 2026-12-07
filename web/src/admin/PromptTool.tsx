@@ -177,7 +177,7 @@ ${MD_RULES.split('\n').slice(0, 1).concat(MD_RULES.split('\n').slice(2, 4)).join
 ${FORMAT(labels)}`;
     }
 
-    const labels = ['Judul', 'Slug', 'Kutipan singkat', 'Isi', 'Judul SEO', 'Deskripsi SEO', 'Teks alternatif sampul'];
+    const labels = ['Judul', 'Slug', 'Kutipan singkat', 'Isi', 'Lintang', 'Bujur', 'Judul SEO', 'Deskripsi SEO', 'Teks alternatif sampul'];
     const related = nm(R.places, v.plc);
     return `${head}
 
@@ -189,6 +189,7 @@ BATAS KARAKTER PER KOLOM:
 - Isi = Markdown (aturan di bawah), ≥ 300 kata agar layak tayang; tanpa judul utama di dalam isi
 - Judul SEO ≤ 60 ideal (maks 120) · Deskripsi SEO 140–160 (maks 300)
 - Teks alternatif sampul: satu kalimat deskriptif (≤ 140 karakter)
+- Lintang dan Bujur: koordinat WGS84 lokasi utama yang benar-benar dibahas; telusuri/verifikasi dari sumber peta tepercaya (mis. OpenStreetMap), format angka desimal, lintang -90..90 dan bujur -180..180. Jangan menebak. Jika lokasi tidak dapat dipastikan, isi kedua kolom dengan "-".
 
 STRUKTUR ANJURAN Isi: paragraf pembuka yang menjawab "apa & mengapa penting" → 3–6 bagian ber-judul "# " → "# Pandangan penulis" (hanya bila mode opini aktif) → penutup/refleksi singkat → "# Sumber & catatan" (sumber dari saya + sumber tambahan yang kamu verifikasi).
 
@@ -196,6 +197,7 @@ KONTEKS ARTIKEL:
 ${line('Topik / sudut pandang', v.title)}
 ${line('Penulis (bylines)', v.author)}
 ${line('Tempat terkait (tautkan secara wajar di teks bila ada slug-nya)', related.join(', '))}
+${line('Lokasi utama artikel (alamat/kawasan yang menjadi fokus)', v.location)}
 ${srcBlock}
 
 ${facts}${extra}
@@ -258,6 +260,7 @@ ${FORMAT(labels)}`;
             <Lbl t="Topik / sudut pandang (calon judul)">{text('title')}</Lbl>
             <Lbl t="Jenis artikel">{sel('artType', ART_TYPES)}</Lbl>
             <Lbl t="Penulis">{text('author')}</Lbl>
+            <Lbl t="Lokasi utama artikel (alamat/kawasan)" hint="Isi agar AI mencari koordinat lokasi yang tepat, bukan menebak.">{text('location', 'Nama tempat, desa/kecamatan, kabupaten, provinsi')}</Lbl>
             {multi('plc', 'places')}
           </>}
           {multi('srcs', 'sources')}

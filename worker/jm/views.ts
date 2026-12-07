@@ -102,7 +102,7 @@ const mapBox = (c: Ctx, o: { kategori?: string; wilayah?: string; focus?: string
 // Tempat pilihan: daftar ringkas di kiri, slide besar di kanan (yang terbesar/pertama = terbaru). Tata letak sama di ponsel, tablet, dan PC.
 export function featuredBlock(rows: PlaceCard[]): string {
   const n = rows.length;
-  const slideN = n >= 8 ? 6 : Math.max(1, Math.ceil(n / 2));
+  const slideN = n >= 8 ? 6 : n >= 5 ? 2 : 1;
   const slides = rows.slice(0, slideN), list = rows.slice(slideN, slideN + 6);
   const cat = (r: PlaceCard) => (r.cats[0] ? `<span class="fp-k">${esc(r.cats[0].name)}</span>` : '');
   const sl = slides.map((r, i) => `<li class="fp-sl" id="fp-${i + 1}" role="group" aria-roledescription="slide" aria-label="${i + 1} dari ${slides.length}"><a class="fp-m" href="/tempat/${r.slug}" tabindex="-1" aria-hidden="true">${r.cover_key ? img(r.cover_key, r.cover_alt, { w: r.cover_w, h: r.cover_h, sizes: '(min-width:1100px) 680px, 62vw', eager: i === 0 }) : '<span class="ph" aria-hidden="true"></span>'}</a>
