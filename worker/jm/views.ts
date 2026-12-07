@@ -101,15 +101,14 @@ const mapBox = (c: Ctx, o: { kategori?: string; wilayah?: string; focus?: string
 
 // Tempat pilihan: daftar ringkas di kiri, slide besar di kanan (yang terbesar/pertama = terbaru). Tata letak sama di ponsel, tablet, dan PC.
 export function featuredBlock(rows: PlaceCard[]): string {
-  const n = rows.length;
-  const slideN = n >= 8 ? 6 : n >= 5 ? 2 : 1;
-  const slides = rows.slice(0, slideN), list = rows.slice(slideN, slideN + 6);
+  const slides = rows.slice(0, 6);
   const cat = (r: PlaceCard) => (r.cats[0] ? `<span class="fp-k">${esc(r.cats[0].name)}</span>` : '');
   const sl = slides.map((r, i) => `<li class="fp-sl" id="fp-${i + 1}" role="group" aria-roledescription="slide" aria-label="${i + 1} dari ${slides.length}"><a class="fp-m" href="/tempat/${r.slug}" tabindex="-1" aria-hidden="true">${r.cover_key ? img(r.cover_key, r.cover_alt, { w: r.cover_w, h: r.cover_h, sizes: '(min-width:1100px) 680px, 62vw', eager: i === 0 }) : '<span class="ph" aria-hidden="true"></span>'}</a>
 <div class="fp-b">${cat(r)}<h3><a href="/tempat/${r.slug}">${esc(r.title)}</a></h3>${r.summary ? `<p class="fp-s2">${esc(plain(r.summary, 160))}</p>` : ''}<p class="fp-meta">${[r.region_name ? esc(r.region_name) : '', r.history_count ? `${r.history_count} catatan dokumentasi` : ''].filter(Boolean).join(' • ')}</p></div></li>`).join('');
   const dots = slides.length > 1 ? `<div class="fp-ctl"><button type="button" class="fp-nav fp-prev" aria-label="Tempat sebelumnya" hidden>‹</button><div class="fp-dots" role="group" aria-label="Pilih slide">${slides.map((_, i) => `<button type="button" aria-label="Slide ${i + 1}"${i === 0 ? ' aria-current="true"' : ''}></button>`).join('')}</div><button type="button" class="fp-nav fp-next" aria-label="Tempat berikutnya" hidden>›</button></div>` : '';
-  const ls = list.map(r => `<li><a class="fp-i" href="/tempat/${r.slug}"><span class="fp-t">${r.cover_key ? img(r.cover_key, r.cover_alt, { w: r.cover_w, h: r.cover_h, sizes: '120px' }) : '<span class="ph" aria-hidden="true"></span>'}</span><span class="fp-x"><b>${esc(r.title)}</b>${r.region_name ? `<small>${esc(r.region_name)}</small>` : ''}</span></a></li>`).join('');
-  return `<div class="fp${list.length ? '' : ' solo'}" data-fp>${list.length ? `<ol class="fp-l">${ls}</ol>` : ''}<div class="fp-s" role="region" aria-roledescription="carousel" aria-label="Tempat terbaru"><ul class="fp-tr" tabindex="0">${sl}</ul>${dots}</div></div>`;
+  // Thumbnail memakai item dan indeks slide yang sama agar daftar kecil selalu mengendalikan gambar utama.
+  const ls = slides.map((r, i) => `<li><button class="fp-i" type="button" data-fp-thumb="${i}" aria-label="Tampilkan ${esc(r.title)}"${i === 0 ? ' aria-current="true"' : ''}><span class="fp-t">${r.cover_key ? img(r.cover_key, r.cover_alt, { w: r.cover_w, h: r.cover_h, sizes: '120px' }) : '<span class="ph" aria-hidden="true"></span>'}</span><span class="fp-x"><b>${esc(r.title)}</b>${r.region_name ? `<small>${esc(r.region_name)}</small>` : ''}</span></button></li>`).join('');
+  return `<div class="fp${slides.length ? '' : ' solo'}" data-fp>${slides.length ? `<ol class="fp-l">${ls}</ol>` : ''}<div class="fp-s" role="region" aria-roledescription="carousel" aria-label="Tempat terbaru"><ul class="fp-tr" tabindex="0">${sl}</ul>${dots}</div></div>`;
 }
 
 // ---------- Beranda ----------
@@ -165,8 +164,9 @@ export function placeDetail(c: Ctx, d: { p: PlaceFull; chain: RegionRow[]; galle
   const body = `<article class="wrap det"><header><div class="chips">${p.cats.map(x => `<a class="chip" href="/tempat?kategori=${x.slug}">${esc(x.name)}</a>`).join('')}</div><h1>${esc(p.title)}</h1>
 ${p.region_name ? `<p class="rg">${d.chain.map(r => `<a href="/wilayah/${r.slug}">${esc(r.name)}</a>`).join(', ')}</p>` : ''}
 ${p.verified_at ? `<p class="dim">Terakhir diverifikasi: ${dateId(p.verified_at)}</p>` : ''}</header>
+${p.summary ? `<p class="lead2 place-summary">${esc(p.summary)}</p>` : ''}
 ${p.cover_key ? `<figure class="cover">${img(p.cover_key, p.cover_alt, { w: p.cover_w, h: p.cover_h, sizes: '(min-width:1100px) 1060px, 100vw', eager: true })}${p.cover_caption || p.cover_credit ? `<figcaption>${esc([p.cover_caption, p.cover_credit && `Foto: ${p.cover_credit}`].filter(Boolean).join(' · '))}</figcaption>` : ''}</figure>` : ''}
-<div class="cols"><div class="main">${p.summary ? `<p class="lead2">${esc(p.summary)}</p>` : ''}${p.description ? `<div class="prose">${md(p.description)}</div>` : ''}
+<div class="cols"><div class="main">${p.description ? `<div class="prose">${md(p.description)}</div>` : ''}
 ${d.gallery.length ? `<section class="sec"><h2>Galeri</h2><div class="gal">${d.gallery.map(g => `<figure>${img(g.r2_key, g.alt_text, { w: g.width, h: g.height, sizes: '(min-width:900px) 25vw, 50vw' })}${g.caption || g.credit ? `<figcaption>${esc([g.caption, g.credit && `Foto: ${g.credit}`].filter(Boolean).join(' · '))}</figcaption>` : ''}</figure>`).join('')}</div></section>` : ''}
 <section class="sec" id="riwayat"><div class="sec-h"><h2>Perubahan dari tahun ke tahun</h2>${d.history.length ? `<a href="${url}/riwayat">Lihat seluruh dokumentasi →</a>` : ''}</div>
 ${d.history.length ? `<ol class="mini">${recent.map(h => `<li><b>${esc(docDateLabel(h.documented_at, h.date_precision, h.year))}</b> <span class="chip">${esc(CHANGE_LABEL[h.change_type] || '')}</span> ${esc(h.title)}</li>`).join('')}</ol>` : empty('Belum ada dokumentasi perubahan untuk tempat ini.')}</section>

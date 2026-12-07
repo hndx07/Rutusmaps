@@ -6,6 +6,7 @@
     var tr = root.querySelector('.fp-tr'), slides = tr ? Array.prototype.slice.call(tr.children) : [];
     if (slides.length < 2) return;
     var dots = Array.prototype.slice.call(root.querySelectorAll('.fp-dots button'));
+    var thumbs = Array.prototype.slice.call(root.querySelectorAll('[data-fp-thumb]'));
     var prev = root.querySelector('.fp-prev'), next = root.querySelector('.fp-next');
     var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     var cur = 0, raf = 0;
@@ -14,12 +15,14 @@
       raf = 0; var w = tr.clientWidth || 1, i = Math.max(0, Math.min(slides.length - 1, Math.round(tr.scrollLeft / w)));
       cur = i;
       dots.forEach(function (d, k) { if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
+      thumbs.forEach(function (d, k) { if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
       if (prev) prev.disabled = i === 0; if (next) next.disabled = i === slides.length - 1;
       slides.forEach(function (s, k) { var a = s.querySelectorAll('a'); for (var j = 0; j < a.length; j++) { if (k === i) { if (!a[j].classList.contains('fp-m')) a[j].removeAttribute('tabindex'); } else a[j].setAttribute('tabindex', '-1'); } });
     };
     tr.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(sync); }, { passive: true });
     addEventListener('resize', function () { go(cur); });
     dots.forEach(function (d, k) { d.addEventListener('click', function () { go(k); }); });
+    thumbs.forEach(function (d) { d.addEventListener('click', function () { go(Number(d.getAttribute('data-fp-thumb')) || 0); }); });
     if (prev) { prev.hidden = false; prev.addEventListener('click', function () { go(cur - 1); }); }
     if (next) { next.hidden = false; next.addEventListener('click', function () { go(cur + 1); }); }
     tr.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
