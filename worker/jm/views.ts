@@ -50,7 +50,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=10"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=11"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -69,7 +69,7 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a><a href="/kebijakan-privasi">Kebijakan Privasi</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}<a href="mailto:${BRAND.email}">Hubungi kami</a></nav></div>
 <div class="wrap cp">© ${new Date().getUTCFullYear()} ${name}. Konten historis dan dokumentasi bersumber dan dikurasi oleh tim editorial.</div>
 <div class="wrap cred"><svg class="cred-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg><span>developed by</span> <a href="https://rutusdev.com" rel="noopener" aria-label="Dikembangkan oleh @hndx07 — rutusdev.com">@hndx07</a></div></footer>
-<script src="/jm-t.js" defer${nn}></script><script src="/jm-embed.js?v=1" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js" defer${nn}></script>` : ''}</body></html>`;
+<script src="/jm-t.js" defer${nn}></script><script src="/jm-embed.js?v=1" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js" defer${nn}></script>` : ''}${p.globe ? `<script src="/jm-slide.js?v=1" defer${nn}></script>` : ''}</body></html>`;
 }
 
 // ---------- potongan umum ----------
@@ -99,6 +99,19 @@ const empty = (t: string) => `<p class="empty">${esc(t)}</p>`;
 const mapBox = (c: Ctx, o: { kategori?: string; wilayah?: string; focus?: string; compact?: boolean } = {}) =>
   `<div id="jm-map" class="jm-map${o.compact ? ' compact' : ''}" data-api="/api/jm/map" data-style="${esc(c.env.MAP_STYLE_URL || '')}" data-kategori="${esc(o.kategori || '')}" data-wilayah="${esc(o.wilayah || '')}" data-focus="${esc(o.focus || '')}" role="region" aria-label="Peta interaktif"></div>`;
 
+// Tempat pilihan: daftar ringkas di kiri, slide besar di kanan (yang terbesar/pertama = terbaru). Tata letak sama di ponsel, tablet, dan PC.
+export function featuredBlock(rows: PlaceCard[]): string {
+  const n = rows.length;
+  const slideN = n >= 8 ? 6 : Math.max(1, Math.ceil(n / 2));
+  const slides = rows.slice(0, slideN), list = rows.slice(slideN, slideN + 6);
+  const cat = (r: PlaceCard) => (r.cats[0] ? `<span class="fp-k">${esc(r.cats[0].name)}</span>` : '');
+  const sl = slides.map((r, i) => `<li class="fp-sl" id="fp-${i + 1}" role="group" aria-roledescription="slide" aria-label="${i + 1} dari ${slides.length}"><a class="fp-m" href="/tempat/${r.slug}" tabindex="-1" aria-hidden="true">${r.cover_key ? img(r.cover_key, r.cover_alt, { w: r.cover_w, h: r.cover_h, sizes: '(min-width:1100px) 680px, 62vw', eager: i === 0 }) : '<span class="ph" aria-hidden="true"></span>'}</a>
+<div class="fp-b">${cat(r)}<h3><a href="/tempat/${r.slug}">${esc(r.title)}</a></h3>${r.summary ? `<p class="fp-s2">${esc(plain(r.summary, 160))}</p>` : ''}<p class="fp-meta">${[r.region_name ? esc(r.region_name) : '', r.history_count ? `${r.history_count} catatan dokumentasi` : ''].filter(Boolean).join(' • ')}</p></div></li>`).join('');
+  const dots = slides.length > 1 ? `<div class="fp-ctl"><button type="button" class="fp-nav fp-prev" aria-label="Tempat sebelumnya" hidden>‹</button><div class="fp-dots" role="group" aria-label="Pilih slide">${slides.map((_, i) => `<button type="button" aria-label="Slide ${i + 1}"${i === 0 ? ' aria-current="true"' : ''}></button>`).join('')}</div><button type="button" class="fp-nav fp-next" aria-label="Tempat berikutnya" hidden>›</button></div>` : '';
+  const ls = list.map(r => `<li><a class="fp-i" href="/tempat/${r.slug}"><span class="fp-t">${r.cover_key ? img(r.cover_key, r.cover_alt, { w: r.cover_w, h: r.cover_h, sizes: '120px' }) : '<span class="ph" aria-hidden="true"></span>'}</span><span class="fp-x"><b>${esc(r.title)}</b>${r.region_name ? `<small>${esc(r.region_name)}</small>` : ''}</span></a></li>`).join('');
+  return `<div class="fp${list.length ? '' : ' solo'}" data-fp>${list.length ? `<ol class="fp-l">${ls}</ol>` : ''}<div class="fp-s" role="region" aria-roledescription="carousel" aria-label="Tempat terbaru"><ul class="fp-tr" tabindex="0">${sl}</ul>${dots}</div></div>`;
+}
+
 // ---------- Beranda ----------
 export function home(c: Ctx, d: { featured: PlaceCard[]; articles: ArticleCard[]; history: any[]; cats: CatRow[]; counts: { places: number; history: number; regions: number }; mappable: boolean }): Page {
   const s = c.settings.site || {};
@@ -112,7 +125,7 @@ export function home(c: Ctx, d: { featured: PlaceCard[]; articles: ArticleCard[]
 <div class="wrap"><div class="tiles">${tiles}</div>
 ${d.cats.some(x => x.n) ? `<section class="sec"><h2>${esc(s.categories_title || 'Jelajahi menurut kategori')}</h2><div class="chips big">${d.cats.filter(x => x.n).map(x => `<a class="chip" href="/tempat?kategori=${x.slug}">${esc(x.name)} <small>${x.n}</small></a>`).join('')}</div></section>` : ''}
 ${d.mappable ? `<section class="sec"><div class="sec-h"><h2>${esc(s.map_title || 'Peta Nusantara')}</h2><a href="/peta">Buka peta penuh →</a></div>${mapBox(c, { compact: true })}</section>` : ''}
-<section class="sec"><div class="sec-h"><h2>${esc(s.featured_title || 'Tempat pilihan')}</h2><a href="/tempat">Semua tempat →</a></div>${d.featured.length ? `<div class="grid">${d.featured.map(placeCard).join('')}</div>` : empty('Belum ada tempat yang diterbitkan.')}</section>
+<section class="sec"><div class="sec-h"><h2>${esc(s.featured_title || 'Tempat pilihan')}</h2><a href="/tempat">Semua tempat →</a></div>${d.featured.length ? featuredBlock(d.featured) : empty('Belum ada tempat yang diterbitkan.')}</section>
 ${d.history.length ? `<section class="sec"><div class="sec-h"><h2>${esc(s.history_title || 'Dokumentasi perubahan terbaru')}</h2></div><div class="hl">${d.history.map(h => `<a class="hi" href="/tempat/${h.place_slug}/riwayat">${h.photo ? img(h.photo, h.photo_alt, { sizes: '120px' }) : '<span class="ph"></span>'}<span><small>${esc(docDateLabel(h.documented_at, h.date_precision, h.year))} · ${esc(CHANGE_LABEL[h.change_type] || '')}</small><b>${esc(h.title)}</b><em>${esc(h.place_title)}</em></span></a>`).join('')}</div></section>` : ''}
 ${d.articles.length ? `<section class="sec"><div class="sec-h"><h2>${esc(s.articles_title || 'Artikel terbaru')}</h2><a href="/artikel">Semua artikel →</a></div><div class="grid">${d.articles.map(articleCard).join('')}</div></section>` : ''}</div>`;
   return { title: BRAND.name, desc: s.description || BRAND.description, active: 'home', body, map: d.mappable, globe: true, canonical: '/',

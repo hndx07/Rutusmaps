@@ -78,7 +78,7 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
 
   if (parts.length === 0) {
     const [featured, articles, history, cats, counts] = await Promise.all([
-      S.listPlaces(db, { per: 6, featuredFirst: true }), S.listArticles(db, { limit: 3 }), S.recentHistory(db, 4), S.categoriesWithCount(db), S.siteCounts(db)]);
+      S.listPlaces(db, { per: 12 }), S.listArticles(db, { limit: 3 }), S.recentHistory(db, 4), S.categoriesWithCount(db), S.siteCounts(db)]);
     return render(c, V.home(c, { featured: featured.rows, articles: articles.rows, history, cats, counts, mappable: counts.places > 0 }), req);
   }
 
