@@ -3,6 +3,7 @@ import { ARTICLE_LABEL, BRAND, CATEGORY_GROUPS, CHANGE_LABEL, REGION_LABEL, SOUR
 import { esc, md, plain, renderMd, wordCount, type JmEnv, type MdHeading } from './util';
 import { placeAds, type AdCfg } from './ads';
 import { mediaPath } from '../../shared/media';
+import { SOCIALS, normSocial } from '../../shared/social';
 import type { ArticleCard, CatRow, HistoryEntry, MediaInfo, PlaceCard, PlaceFull, RegionRow } from './store';
 
 export type Ctx = { env: JmEnv; origin: string; path: string; settings: Record<string, Record<string, string>>; ads?: AdCfg | null; nonce?: string };
@@ -49,7 +50,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=8"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=9"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -63,7 +64,7 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <nav class="nv" id="nv" aria-label="Utama">${nav}</nav></div></header>
 <div class="sbar"><div class="wrap"><form class="sr" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat di Nusantara…" aria-label="Cari tempat" maxlength="80" autocomplete="off"><button aria-label="Cari">⌕</button></form></div></div>
 <main id="isi">${p.body.startsWith('<section class="hero"') ? '' : `<div class="wrap">${bc}</div>`}${p.body}</main>
-<footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}</div>
+<footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}${socialHtml(c.settings.social)}</div>
 <nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a><a href="/kebijakan-privasi">Kebijakan Privasi</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}${site.contact_email ? `<a href="mailto:${esc(site.contact_email)}">Hubungi kami</a>` : ''}</nav></div>
 <div class="wrap cp">© ${new Date().getUTCFullYear()} ${name}. Konten historis dan dokumentasi bersumber dan dikurasi oleh tim editorial.</div>
@@ -81,6 +82,12 @@ export function articleCard(a: ArticleCard): string {
   return `<article class="card"><a class="cov" href="/artikel/${a.slug}" tabindex="-1" aria-hidden="true">${a.cover_key ? img(a.cover_key, a.cover_alt, { w: a.cover_w, h: a.cover_h }) : '<span class="ph" aria-hidden="true"></span>'}</a>
 <div class="cb"><div class="chips"><span class="chip">${esc(ARTICLE_LABEL[a.article_type] || a.article_type)}</span></div><h3><a href="/artikel/${a.slug}">${esc(a.title)}</a></h3>${a.excerpt ? `<p>${esc(plain(a.excerpt, 130))}</p>` : ''}<p class="dim">${a.published_at ? dateId(a.published_at) : ''}</p></div></article>`;
 }
+// Ikon media sosial di footer: muncul otomatis hanya untuk kolom yang diisi di Admin → Pengaturan; URL divalidasi ulang saat render.
+const socialHtml = (s: Record<string, string> = {}): string => {
+  const items = SOCIALS.map(x => { const u = normSocial(x.key, s[x.key]); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer me" aria-label="${x.label} ${BRAND.name}" title="${x.label}">${x.svg}</a>` : ''; }).join('');
+  return items ? `<div class="ft-soc" role="group" aria-label="Media sosial">${items}</div>` : '';
+};
+
 export function pager(base: string, params: Record<string, string | number | undefined>, page: number, total: number, per: number): string {
   const pages = Math.max(1, Math.ceil(total / per)); if (pages <= 1) return '';
   const href = (n: number) => base + qs({ ...params, page: n > 1 ? n : undefined });

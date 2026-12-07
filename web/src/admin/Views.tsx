@@ -114,9 +114,10 @@ export function Media({ can }: { can: Can }) {
 
 const SET: Record<string, [string, string?][]> = {
   site: [['hero_title'], ['hero_subtitle', 'textarea'], ['hero_intro', 'textarea'], ['tagline'], ['description', 'textarea'], ['tile_1_title'], ['tile_1_desc'], ['tile_2_title'], ['tile_2_desc'], ['tile_3_title'], ['tile_3_desc'], ['tile_4_title'], ['tile_4_desc'], ['categories_title'], ['map_title'], ['featured_title'], ['history_title'], ['articles_title'], ['contact_email'], ['footer_note']],
+  social: [['youtube'], ['tiktok'], ['instagram'], ['facebook']],
   ads: [['adsense_client'], ['adsense_slot_tengah'], ['adsense_slot_akhir']] };
-const SET_TITLE: Record<string, string> = { site: 'Beranda, SEO bawaan & kontak', ads: 'Iklan Google AdSense' };
-const SET_HELP: Record<string, string> = { ads: 'Kosongkan ID penayang untuk mematikan iklan. Iklan hanya tampil di isi artikel (≥ 300 kata), berlabel “Iklan”, dan baru dimuat setelah pengunjung setuju. ads.txt dibuat otomatis dari ID penayang. Isi ID slot dari AdSense → Iklan → Per unit iklan (satu slot boleh dipakai untuk keduanya).' };
+const SET_TITLE: Record<string, string> = { site: 'Beranda, SEO bawaan & kontak', social: 'Media sosial (ikon tampil otomatis di footer)', ads: 'Iklan Google AdSense' };
+const SET_HELP: Record<string, string> = { social: 'Isi URL lengkap (https) atau cukup @nama. Kolom yang diisi otomatis menampilkan ikonnya di footer situs; kosongkan untuk menyembunyikan. Hanya domain resmi YouTube, TikTok, Instagram, dan Facebook yang diterima.', ads: 'Kosongkan ID penayang untuk mematikan iklan. Iklan hanya tampil di isi artikel (≥ 300 kata), berlabel “Iklan”, dan baru dimuat setelah pengunjung setuju. ads.txt dibuat otomatis dari ID penayang. Isi ID slot dari AdSense → Iklan → Per unit iklan (satu slot boleh dipakai untuk keduanya).' };
 
 function SettingsForm({ k, init, writable }: { k: string; init: Record<string, string>; writable: boolean }) {
   const [msg, setMsg] = useState<{ ok: boolean; t: string }>({ ok: false, t: '' });
