@@ -2,15 +2,21 @@
 // dipasang ke <div id="jm-globe"> di dalam .hero, lalu dihubungkan ke efek scroll: teks naik & memudar,
 // globe paralaks, dan sudut bawah hero berubah dari bulat ke kotak lewat .corners.
 // Halaman tetap utuh tanpa JavaScript (hanya latar gradasi, tanpa globe). Keluar sebagai /jm-globe.js (nama tetap).
-import { createRoot } from 'react-dom/client';
-import WorldWalk from './WorldWalk';
 import { onScrollFrame, clamp, reducedMotion } from './scroll';
 
 const slot = document.getElementById('jm-globe');
 const hero = slot?.closest<HTMLElement>('.hero') ?? null;
 
 if (slot && hero) {
-  try { createRoot(slot).render(<WorldWalk clouds={false} labels={false} />); } catch { /* tanpa globe: hero tetap terbaca */ }
+  // Lazy: React + globe (WorldWalk) diunduh sebagai chunk terpisah setelah peramban senggang, sehingga teks hero (LCP)
+  // dan gambar di atas lipatan tidak bersaing dengan JavaScript globe. Latar gradasi hero sudah tampil sebagai kerangka.
+  const mount = () => {
+    Promise.all([import('react'), import('react-dom/client'), import('./WorldWalk')])
+      .then(([React, { createRoot }, { default: WorldWalk }]) => { createRoot(slot).render(React.createElement(WorldWalk, { clouds: false, labels: false })); })
+      .catch(() => { /* tanpa globe: hero tetap terbaca */ });
+  };
+  const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(mount, { timeout: 1500 }); else setTimeout(mount, 300);
 
   // Tinggi hero ditentukan isi teks (font web bisa mengubahnya setelah globe dihitung): minta WorldWalk mengukur ulang.
   let rz = 0;

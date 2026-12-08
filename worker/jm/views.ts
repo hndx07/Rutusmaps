@@ -25,12 +25,14 @@ const WIDTHS = [320, 640, 960, 1280];
 export function img(key: string | null | undefined, alt: string | null | undefined, o: { w?: number | null; h?: number | null; sizes?: string; eager?: boolean; cls?: string; name?: string | null } = {}): string {
   if (!key) return '';
   const dim = o.w && o.h ? ` width="${o.w}" height="${o.h}"` : '';
+  // .im: penanda gambar konten (skeleton & penanda termuat di /jm.css + /jm-t.js); ikon/logo tidak memakainya.
+  const cls = ` class="im${o.cls ? ' ' + o.cls : ''}"`;
   // Aset demo ikut disimpan di static assets agar landing contoh langsung tampil tanpa unggah R2.
   // Saat gambar diganti lewat panel admin, key uploads/... tetap dilayani endpoint /media seperti biasa.
-  if (/^demo\/[a-z0-9-]+\.webp$/.test(key)) return `<img${o.cls ? ` class="${o.cls}"` : ''} src="/${key}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+  if (/^demo\/[a-z0-9-]+\.webp$/.test(key)) return `<img${cls} src="/${key}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
   const base = mediaPath(key, o.name || alt); // nama berkas dari teks alt (SEO)
   const set = WIDTHS.map(w => `${base}?w=${w} ${w}w`).join(', ');
-  return `<img${o.cls ? ` class="${o.cls}"` : ''} src="${base}?w=960" srcset="${set}" sizes="${o.sizes || '(min-width:900px) 33vw, 100vw'}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+  return `<img${cls} src="${base}?w=960" srcset="${set}" sizes="${o.sizes || '(min-width:900px) 33vw, 100vw'}" alt="${esc(alt || '')}"${dim} ${o.eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
 }
 const ogImg = (c: Ctx, key?: string | null, alt?: string | null) => `${c.origin}${key ? (/^demo\/[a-z0-9-]+\.webp$/.test(key) ? `/${key}` : `${mediaPath(key, alt)}?w=1200&f=jpg`) : '/og-image.png'}`;
 
@@ -50,7 +52,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=13"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=14"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -98,7 +100,7 @@ export function pager(base: string, params: Record<string, string | number | und
 }
 const empty = (t: string) => `<p class="empty">${esc(t)}</p>`;
 const mapBox = (c: Ctx, o: { kategori?: string; wilayah?: string; focus?: string; compact?: boolean } = {}) =>
-  `<div id="jm-map" class="jm-map${o.compact ? ' compact' : ''}" data-api="/api/jm/map" data-style="${esc(c.env.MAP_STYLE_URL || '')}" data-kategori="${esc(o.kategori || '')}" data-wilayah="${esc(o.wilayah || '')}" data-focus="${esc(o.focus || '')}" role="region" aria-label="Peta interaktif"></div>`;
+  `<div id="jm-map" class="jm-map${o.compact ? ' compact' : ''}" data-api="/api/jm/map" data-style="${esc(c.env.MAP_STYLE_URL || '')}" data-kategori="${esc(o.kategori || '')}" data-wilayah="${esc(o.wilayah || '')}" data-focus="${esc(o.focus || '')}" role="region" aria-label="Peta interaktif" aria-busy="true"></div>`;
 
 // Tempat pilihan: daftar ringkas di kiri, slide besar di kanan (yang terbesar/pertama = terbaru). Tata letak sama di ponsel, tablet, dan PC.
 export function featuredBlock(rows: PlaceCard[]): string {

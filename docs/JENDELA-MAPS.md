@@ -79,3 +79,16 @@ Autentikasi admin dipindahkan ke Cloudflare Access. Halaman admin dan API admin 
 
 ## Belum diuji
 Telah diuji dengan SQLite (skema, CRUD, RBAC status, validasi tanggal/sumber, render SSR, sitemap, analytics, bot/DNT). **Belum** diuji: Wrangler/D1 sungguhan, `vite build` (maplibre-gl), tampilan visual halaman & panel admin di browser, Lighthouse, restore backup D1/R2 (jalankan `wrangler d1 export` + uji restore sebelum cutover), dan `.github/workflows/backup.yml` masih mencadangkan Supabase — tambahkan ekspor D1.
+
+## Hardening header keamanan & performa halaman publik (Desember 2026)
+
+Tindak lanjut laporan pemeriksaan pasif `jendela-maps.com`:
+
+- **CSP tanpa `style-src 'unsafe-inline'`** di semua halaman publik SSR tanpa slot iklan (penanda `X-Jm-Csp: strict` dari `worker/jm/public.ts`, dibuang oleh `worker/security.ts`). Jangan menambahkan `<style>` atau atribut `style="…"` di `worker/jm/views.ts`; taruh gaya di `/jm.css`. Efek JS lewat `el.style.x` (CSSOM) tetap boleh. Halaman artikel beriklan tetap memakai CSP AdSense (nonce + `'strict-dynamic'`).
+- **404 seragam**: `not_found_handling` = `"none"`, sehingga alamat tanpa aset sampai ke Worker dan mendapat header yang sama dengan halaman normal (halaman 404 SSR untuk navigasi HTML). `/rss.xml` dialihkan 301 ke `/feed.xml`.
+- **`_headers`** disamakan dengan baseline Worker (tanpa `cdn.simpleicons.org`).
+- **`robots.txt`** tidak lagi menyebut `/admin` dan `/portal` (keduanya dikunci Cloudflare Access + JWT dan mengirim `X-Robots-Tag: noindex`).
+- **www**: Worker mengalihkan `www.<domain>` → domain utama bila hostname www diarahkan ke Worker.
+- **Lazy load & skeleton**: gambar konten (`img.im`) berdenyut ringan sampai termuat (`/jm-t.js` memberi `.ld`); MapLibre + `/jm-map.css` baru diunduh saat peta mendekati layar; globe beranda dimuat saat peramban senggang.
+
+Uji pertama setelah deploy: boleh set `CSP_REPORT_ONLY` = `"1"` sebentar, buka beranda, `/peta`, satu halaman tempat dan satu artikel, pastikan konsol bersih, lalu kembalikan ke `"0"`.

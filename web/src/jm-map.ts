@@ -1,19 +1,33 @@
 // Peta interaktif Jendela Maps (MapLibre GL JS). Pelengkap: halaman publik tetap punya tautan HTML biasa.
 // Style peta berasal dari data-style (env MAP_STYLE_URL). Tanpa style → latar polos + penanda (tidak bergantung endpoint tile publik).
-import maplibregl from 'maplibre-gl';
+// Lazy load: berkas ini kecil; pustaka MapLibre (±800 KB) dan /jm-map.css baru diunduh saat kotak peta mendekati layar
+// (IntersectionObserver, margin 400px). Di beranda peta ada di bawah lipatan, jadi tidak membebani muatan awal.
+// Impor CSS tetap statis di sini supaya Vite tetap mengeluarkan /jm-map.css (nama tetap, lihat vite.config.ts).
 import 'maplibre-gl/dist/maplibre-gl.css';
+import type maplibreglNs from 'maplibre-gl';
+import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection, Point } from 'geojson';
 
-const el = document.getElementById('jm-map');
-if (el) {
+const host = document.getElementById('jm-map');
+const ensureCss = () => {
+  if (document.querySelector('link[href^="/jm-map.css"]')) return;
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/jm-map.css'; document.head.appendChild(l);
+};
+async function boot(el: HTMLElement) {
+  ensureCss();
+  let maplibregl: typeof maplibreglNs;
+  try { maplibregl = (await import('maplibre-gl')).default; } catch { el.classList.add('fail'); el.removeAttribute('aria-busy'); return; }
   const styleUrl = el.dataset.style || '', compact = el.classList.contains('compact');
-  const blank: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8f3ec' } }] };
+  const blank: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8f3ec' } }] };
   const map = new maplibregl.Map({ container: el, style: styleUrl || blank, center: [118, -2.5], zoom: compact ? 3.2 : 3.6, attributionControl: { compact: true }, cooperativeGestures: compact });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   const q = new URLSearchParams();
   if (el.dataset.kategori) q.set('kategori', el.dataset.kategori);
   if (el.dataset.wilayah) q.set('wilayah', el.dataset.wilayah);
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+  const ready = () => { el.classList.add('on'); el.removeAttribute('aria-busy'); };
+  map.once('load', ready);
+  map.once('error', ready); // style/tile gagal: lepas kerangka agar peta (latar polos + penanda) tetap terlihat
   map.on('load', async () => {
     let data: FeatureCollection;
     try { const r = await fetch('/api/jm/map' + (q.toString() ? '?' + q : '')); if (!r.ok) throw new Error(String(r.status)); data = await r.json(); } catch { return; }
@@ -29,7 +43,7 @@ if (el) {
     }
     map.on('click', 'clusters', async e => {
       const f = map.queryRenderedFeatures(e.point, { layers: ['clusters'] })[0]; if (!f) return;
-      const z = await (map.getSource('places') as maplibregl.GeoJSONSource).getClusterExpansionZoom(f.properties!.cluster_id);
+      const z = await (map.getSource('places') as GeoJSONSource).getClusterExpansionZoom(f.properties!.cluster_id);
       map.easeTo({ center: (f.geometry as Point).coordinates as [number, number], zoom: z });
     });
     map.on('click', 'point', e => { const f = e.features?.[0]; if (f) popup(f as unknown as Feature<Point>); });
@@ -39,5 +53,12 @@ if (el) {
     const p = f.properties || {};
     new maplibregl.Popup({ offset: 12 }).setLngLat(f.geometry.coordinates as [number, number])
       .setHTML(`<strong>${esc(p.title)}</strong><br>${p.cat ? esc(p.cat) + (p.region ? ' · ' : '') : ''}${esc(p.region)}<br><a href="${p.kind === 'article' ? '/artikel/' : '/tempat/'}${encodeURIComponent(p.slug)}">${p.kind === 'article' ? 'Buka artikel' : 'Buka halaman tempat'} →</a>`).addTo(map);
+  }
+}
+if (host) {
+  if (!('IntersectionObserver' in window)) boot(host);
+  else {
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); boot(host); } }, { rootMargin: '400px 0px' });
+    io.observe(host);
   }
 }

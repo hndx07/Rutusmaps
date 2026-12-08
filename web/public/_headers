@@ -1,5 +1,7 @@
 # Header untuk berkas statis yang disajikan langsung oleh Cloudflare (landing, /admin/, /assets/*).
 # Berkas statis TIDAK melewati Worker, jadi header di worker/security.ts tidak menjangkaunya; file ini yang menutup celah itu.
+# Baseline di bawah disamakan PERSIS dengan worker/security.ts (PASIF-02). Respons 404 kini selalu lewat Worker
+# (not_found_handling = "none" di wrangler.jsonc), jadi tidak ada lagi 404 dengan header berbeda.
 # CSP diberlakukan (memblokir) di landing maupun panel admin. Bila menambah skrip/font/embed pihak ketiga, tambahkan
 # domainnya di CSP di bawah DAN di worker/security.ts, atau aset itu akan diblokir.
 # microphone=(self): dibutuhkan fitur suara chatbot di landing (hanya origin sendiri; panel admin tidak memakainya).
@@ -8,16 +10,18 @@
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: accelerometer=(), autoplay=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), serial=(), usb=()
+  Permissions-Policy: accelerometer=(), autoplay=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), midi=(), payment=(), publickey-credentials-get=(), serial=(), usb=(), xr-spatial-tracking=(), microphone=(self)
   Cross-Origin-Opener-Policy: same-origin
   X-Permitted-Cross-Domain-Policies: none
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://cdn.simpleicons.org; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  X-DNS-Prefetch-Control: off
+  Origin-Agent-Cluster: ?1
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
 
 /admin/*
   # Buang CSP & Referrer-Policy yang diwarisi dari /* supaya /admin/ hanya mengirim SATU kebijakan (tanpa dobel).
   ! Content-Security-Policy
   ! Referrer-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://cdn.simpleicons.org; connect-src 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex, nofollow, noarchive
   Cache-Control: no-store

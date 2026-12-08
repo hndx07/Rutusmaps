@@ -1,6 +1,17 @@
 /* Pengirim statistik pengunjung Jendela Maps (first-party, tanpa cookie, tanpa fingerprint).
    ID acak pengunjung di localStorage (kedaluwarsa 30 hari); ID sesi di sessionStorage (jeda 30 menit = sesi baru). Menghormati DNT/GPC. */
 (function () {
+  /* Skeleton gambar: tandai img.im yang sudah termuat (atau gagal) dengan .ld agar denyut di /jm.css berhenti.
+     Gambar yang sudah selesai sebelum skrip ini jalan ditandai dulu, baru html.jm-js dinyalakan (tanpa kedip). */
+  try {
+    var done = function (im) { if (im && im.classList && im.classList.contains('im')) im.classList.add('ld'); };
+    var imgs = document.querySelectorAll('img.im');
+    for (var i = 0; i < imgs.length; i++) if (imgs[i].complete) done(imgs[i]);
+    document.addEventListener('load', function (e) { done(e.target); }, true);
+    document.addEventListener('error', function (e) { done(e.target); }, true);
+    document.documentElement.classList.add('jm-js');
+  } catch (e) {}
+
   try {
     if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
     var rnd = function () { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return (b % 36).toString(36); }).join('') + Date.now().toString(36); };

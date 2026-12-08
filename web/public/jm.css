@@ -230,3 +230,22 @@ html.ads-on .ad{display:block}.ad.empty{display:none!important}
   background:linear-gradient(90deg,#fff 0%,#fff 58%,#D6F6FF 82%,#BFF0FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
   -webkit-mask-image:linear-gradient(180deg,#000 10%,rgba(0,0,0,.6) 62%,rgba(0,0,0,.12) 100%);mask-image:linear-gradient(180deg,#000 10%,rgba(0,0,0,.6) 62%,rgba(0,0,0,.12) 100%)}
 @media(max-width:700px){.ft-bar{font-size:.7rem;letter-spacing:.06em}.ft .ft-l{gap:6px 18px}}
+
+/* ===== Skeleton & lazy load (halaman publik) =====
+   Gambar konten (img.im dari worker/jm/views.ts): selama belum termuat, elemen <img> menampilkan latar pucat yang "berdenyut" (opacity saja → dikerjakan compositor,
+   tanpa repaint per frame). /jm-t.js memberi kelas .ld begitu gambar termuat/gagal sehingga animasi berhenti total.
+   Animasi hanya aktif setelah skrip menyalakan html.jm-js, jadi tanpa JavaScript gambar tetap tampil normal tanpa denyut. */
+img.im{background-color:var(--gl)}
+.jm-js img.im:not(.ld){animation:jm-sk 1.15s ease-in-out infinite alternate}
+@keyframes jm-sk{from{opacity:.5}to{opacity:1}}
+/* Ruang gambar dipesan sejak awal (tanpa layout shift) walau lebar/tinggi asli belum tercatat di menu Media. */
+.cover img:not([width]){aspect-ratio:auto 16/9}
+.prose figure.pf img:not([width]){aspect-ratio:auto 16/9}
+
+/* Peta: kerangka berdenyut + teks sampai MapLibre siap (/jm-map.js menambahkan .on). Peta di beranda baru dimuat saat mendekati layar. */
+.jm-map{position:relative}
+.jm-map:not(.on)::after{content:"Memuat peta…";position:absolute;inset:0;display:grid;place-items:center;font-size:.9rem;font-weight:500;color:#2F5B88;
+  background:linear-gradient(135deg,#E3F1FA,#D3E8F7);z-index:5;pointer-events:none}
+.jm-js .jm-map:not(.on)::after{animation:jm-sk 1.15s ease-in-out infinite alternate}
+.jm-map.fail::after{content:"Peta tidak dapat dimuat. Daftar tempat di bawah tetap bisa dipakai.";animation:none}
+@media(prefers-reduced-motion:reduce){.jm-js img.im:not(.ld),.jm-js .jm-map:not(.on)::after{animation:none}}

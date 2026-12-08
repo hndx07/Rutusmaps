@@ -4,7 +4,13 @@
 // CSP + upgrade-insecure-requests, X-Frame-Options, HSTS, COOP, CORP (API & admin), Permissions-Policy diperluas,
 // CSP super-ketat khusus /api/*, dan Cache-Control: no-store untuk halaman admin & API.
 // Peta (MapLibre): memerlukan worker blob:, serta origin penyedia tile/glyph/sprite. Origin diambil dari MAP_STYLE_URL dan MAP_ALLOWED_ORIGINS (opsional).
-const cspFor = (mapOrigins: string): string => CSP_BASE.replace("img-src 'self' data: blob:", `img-src 'self' data: blob:${mapOrigins}`).replace("connect-src 'self' https://cloudflareinsights.com", `connect-src 'self' https://cloudflareinsights.com${mapOrigins}`);
+const cspFor = (mapOrigins: string, strictStyle = false): string => (strictStyle ? CSP_BASE.replace(STYLE_LOOSE, STYLE_STRICT) : CSP_BASE).replace("img-src 'self' data: blob:", `img-src 'self' data: blob:${mapOrigins}`).replace("connect-src 'self' https://cloudflareinsights.com", `connect-src 'self' https://cloudflareinsights.com${mapOrigins}`);
+// Halaman publik SSR Jendela Maps (ditandai X-Jm-Csp: strict oleh worker/jm/public.ts) tidak memakai <style> inline maupun
+// atribut style=: semua gaya ada di /jm.css, /jm-embed.css, /jm-map.css, dan efek JS memakai CSSOM (el.style.x) yang tidak
+// dibatasi CSP. Jadi 'unsafe-inline' dibuang di halaman itu (temuan PASIF-01). Landing React lama & portal tetap memakai
+// kebijakan longgar karena Loader.tsx menyisipkan <style>.
+const STYLE_LOOSE = "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com";
+const STYLE_STRICT = "style-src 'self' https://fonts.googleapis.com";
 const CSP_BASE = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
@@ -63,7 +69,8 @@ export function secure(r: Response, reportOnly: boolean, pathname = '/', mapSour
   const cspName = reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy';
   // Nonce dari halaman beriklan: dibuang dari respons dan hanya dipakai bila bentuknya aman (mencegah injeksi header).
   const nonce = h.get('X-Jm-Nonce') || ''; h.delete('X-Jm-Nonce');
-  h.set(cspName, isApi ? API_CSP : /^[A-Za-z0-9_-]{16,64}$/.test(nonce) ? adsCsp(nonce) : cspFor(mapOrigins));
+  const strictStyle = h.get('X-Jm-Csp') === 'strict'; h.delete('X-Jm-Csp');
+  h.set(cspName, isApi ? API_CSP : /^[A-Za-z0-9_-]{16,64}$/.test(nonce) ? adsCsp(nonce) : cspFor(mapOrigins, strictStyle));
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
   h.set('X-Content-Type-Options', 'nosniff');
   h.set('X-Frame-Options', 'DENY');

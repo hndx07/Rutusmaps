@@ -19,6 +19,8 @@ function render(c: V.Ctx, p: V.Page, req: Request): Response {
   // Halaman dengan slot iklan: CSP ketat berbasis nonce (syarat AdSense). Nonce harus unik per respons, jadi jangan disimpan cache bersama.
   // Header X-Jm-Nonce dibaca lalu dibuang oleh secure() di worker/security.ts.
   if (p.adSlots && c.ads) { c.nonce = newNonce(); headers['X-Jm-Nonce'] = c.nonce; headers['Cache-Control'] = 'private, max-age=60'; }
+  // Halaman tanpa iklan: CSP tanpa style 'unsafe-inline' (lihat worker/security.ts). Header penanda dibuang oleh secure().
+  else headers['X-Jm-Csp'] = 'strict';
   return new Response(req.method === 'HEAD' ? null : V.layout(c, p), { status, headers });
 }
 const xml = (s: string) => s.replace(/[<>&'"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[ch]!));
@@ -35,13 +37,15 @@ async function sitemap(env: JmEnv, o: string): Promise<Response> {
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${rows.join('\n')}\n</urlset>`,
     { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=900' } });
 }
-const robots = (o: string) => new Response(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /portal\n\nSitemap: ${o}/sitemap.xml\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+// robots.txt bukan kontrol akses (PASIF-04): /admin & /portal tidak lagi disebut. Keduanya tetap terkunci di sisi server
+// (Cloudflare Access + verifikasi JWT di worker/access.ts) dan mengirim X-Robots-Tag noindex, jadi tidak perlu diiklankan di sini.
+const robots = (o: string) => new Response(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${o}/sitemap.xml\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 
 // Mengembalikan null bila path bukan milik Jendela Maps (biarkan penangan lain / aset statis).
 export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext): Promise<Response | null> {
   const url = new URL(req.url), path = url.pathname.replace(/(.)\/$/, '$1'), sp = url.searchParams;
   const parts = path.split('/').filter(Boolean), method = req.method;
-  const mine = parts.length === 0 || ['peta', 'tempat', 'destinasi', 'sejarah', 'tempat-unik', 'artikel', 'wilayah', 'kebijakan-privasi', 'sitemap.xml', 'robots.txt', 'feed.xml', 'atom.xml', 'ads.txt'].includes(parts[0]) || (parts[0] === 'api' && parts[1] === 'jm');
+  const mine = parts.length === 0 || ['peta', 'tempat', 'destinasi', 'sejarah', 'tempat-unik', 'artikel', 'wilayah', 'kebijakan-privasi', 'sitemap.xml', 'robots.txt', 'feed.xml', 'atom.xml', 'rss.xml', 'ads.txt'].includes(parts[0]) || (parts[0] === 'api' && parts[1] === 'jm');
   if (!mine) return null;
   if (!env.DB) return new Response('Basis data D1 (binding DB) belum terhubung. Lihat docs/JENDELA-MAPS.md.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const o = origin(env, req);
@@ -61,6 +65,8 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
   }
   if (method !== 'GET' && method !== 'HEAD') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
   if (path === '/robots.txt') return robots(o);
+  // Alamat umpan yang sering ditebak pembaca RSS/pemindai: arahkan permanen ke /feed.xml, bukan 404.
+  if (path === '/rss.xml') return new Response(null, { status: 301, headers: { Location: '/feed.xml', 'Cache-Control': 'public, max-age=86400' } });
   if (path === '/sitemap.xml') return sitemap(env, o);
 
   const settings = await S.siteSettings(env.DB);
@@ -129,4 +135,13 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
     return render(c, V.regionPage(c, { r, list, articles: arts.rows }), req);
   }
   return nf();
+}
+
+// Halaman 404 seragam untuk alamat yang tidak cocok dengan aset statis mana pun (dipanggil worker/index.ts).
+// Dirender lewat Worker sehingga respons 404 mendapat header keamanan yang sama persis dengan halaman normal (PASIF-02).
+export async function jmNotFound(req: Request, env: JmEnv): Promise<Response> {
+  if (!env.DB) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const url = new URL(req.url), settings = await S.siteSettings(env.DB).catch(() => ({} as Record<string, Record<string, string>>));
+  const c: V.Ctx = { env, origin: origin(env, req), path: url.pathname, settings, ads: null };
+  return render(c, V.notFound(c), req);
 }

@@ -8,7 +8,7 @@ import { PROJECT_EMBED, PROJECT_LIST_COLS, shapeProject } from './projects';
 import { sendMail } from './mail';
 import { customerApi, billingAdmin, BILLING_TABLES, type Deps as BillingDeps } from './customer';
 import { runBilling, usageIngest } from './lifecycle';
-import { jmPublic } from './jm/public';
+import { jmPublic, jmNotFound } from './jm/public';
 import { jmAdmin, JM_ENTITIES } from './jm/admin';
 import { maintenance as jmMaintenance } from './jm/analytics';
 
@@ -671,7 +671,12 @@ const handler = {
       }
       if (legacyOn(env)) { const pg = await pages(req, env, pathname.replace(/(.)\/$/, '$1')); if (pg) return pg; }
     } catch (e) { console.error(e); return json({ error: 'server' }, 500); }
-    return env.ASSETS.fetch(req);
+    // not_found_handling = "none" (wrangler.jsonc): alamat tanpa aset statis sampai ke sini, sehingga 404 ikut dibungkus secure()
+    // dengan header yang sama dengan halaman normal (PASIF-02). Navigasi HTML mendapat halaman 404 SSR; lainnya teks singkat.
+    const res = await env.ASSETS.fetch(req);
+    if (res.status !== 404 || (req.method !== 'GET' && req.method !== 'HEAD')) return res;
+    if ((req.headers.get('Accept') || '').includes('text/html')) { try { return await jmNotFound(req, env); } catch (e) { console.error(e); } }
+    return new Response(req.method === 'HEAD' ? null : 'Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Jm-Csp': 'strict' } });
   },
 };
 
@@ -687,6 +692,10 @@ export default {
     const url = new URL(req.url), host = url.hostname.toLowerCase();
     // HTTP -> HTTPS: HSTS tidak melindungi kunjungan HTTP pertama, jadi alihkan permanen (308 menjaga metode & body).
     // Localhost dikecualikan agar `wrangler dev` tetap berjalan.
+    // www → domain utama (PASIF-03). Hanya berlaku bila www sudah punya DNS record ter-proxy dan diarahkan ke Worker ini.
+    if (host.startsWith('www.') && env.ALLOWED_ORIGIN) {
+      try { const canon = new URL(env.ALLOWED_ORIGIN); if (host === 'www.' + canon.hostname) { url.protocol = 'https:'; url.hostname = canon.hostname; url.port = ''; return secure(new Response(null, { status: 301, headers: { Location: url.toString(), 'Cache-Control': 'public, max-age=86400' } }), false, url.pathname); } } catch { /* ALLOWED_ORIGIN tidak valid: lewati */ }
+    }
     const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
     if (!local && (url.protocol === 'http:' || (req.headers.get('cf-visitor') || '').includes('"scheme":"http"'))) {
       url.protocol = 'https:';
