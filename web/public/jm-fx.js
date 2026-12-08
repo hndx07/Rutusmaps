@@ -4,7 +4,7 @@
   try {
     if (!document.body.classList.contains('home')) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
-    var SEL = 'main .tile,main .sec-h,main .sec>h2,main .sec .chips.big,main .card,main .hi';
+    var SEL = 'main .tile,main .sec-h,main .sec>h2,main .sec .chips.big,main .card,main .hi,main .sp-l>*,main .ar-c';
     var els = Array.prototype.slice.call(document.querySelectorAll(SEL));
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {

@@ -7,6 +7,21 @@
     var roots = document.querySelectorAll('[data-rail]');
     for (var r = 0; r < roots.length; r++) init(roots[r]);
   } catch (e) {}
+
+  /* Sudut atas Spotlight: oval → kotak saat digulir ke atas layar (mekanisme --s yang sama dengan sudut bawah hero; /jm-globe.js). */
+  try {
+    var sp = document.querySelector('.sp-full'), cor = sp && sp.querySelector('.corners');
+    if (cor && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var raf2 = 0;
+      var upd = function () {
+        raf2 = 0;
+        var t = sp.getBoundingClientRect().top, s = Math.max(0, Math.min(1, t / (innerHeight * 0.4)));
+        cor.style.setProperty('--s', s.toFixed(3));
+      };
+      var rq = function () { if (!raf2) raf2 = requestAnimationFrame(upd); };
+      addEventListener('scroll', rq, { passive: true }); addEventListener('resize', rq); upd();
+    }
+  } catch (e) {}
   function init(root) {
     var tr = root.querySelector('.rx-tr'); if (!tr) return;
     var all = Array.prototype.slice.call(tr.children);
