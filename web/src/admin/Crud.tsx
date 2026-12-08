@@ -5,6 +5,7 @@ import { Pager, useLoad, Status } from './ui';
 import type { Can, Row } from './types';
 import { MD_IMPORT, parseMd } from './mdImport';
 import { parseEmbed } from '../../../shared/embed';
+import { PREVIEWABLE, buildPreview, openPreview } from './preview';
 
 const parseItems = (txt: string) => txt.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0]).map(a => ({
   desc: a[0], qty: Number((a[1] || '1').replace(',', '.').replace(/[^\d.]/g, '')) || 1, price: Number((a[2] || '0').replace(/[^\d]/g, '')) || 0 }));
@@ -194,6 +195,7 @@ function Form({ tab, t, r, refs, can, onSaved, onClose }: { tab: string; t: Tab;
       <fieldset className="plain" disabled={ro || busy}>{fields.map(input)}</fieldset>
       <div>
         {!ro && <button disabled={busy}>Simpan</button>}{' '}
+        {PREVIEWABLE.has(tab) && <><button type="button" className="g" disabled={busy} onClick={() => { setErr(''); try { openPreview(buildPreview(tab, v, refs, r)); } catch (e) { setErr('Pratinjau gagal dibuat: ' + errMsg(e)); } }}>Pratinjau</button>{' '}</>}
         <button type="button" className="g" onClick={onClose}>Tutup</button>{' '}
         {r.id && !t.ro && can(g, 'd') && <button type="button" className="d" disabled={busy} onClick={() => confirm('Hapus data ini?') && guard(async () => { await api(`${tab}/${r.id}`, { method: 'DELETE' }); onSaved(); })}>Hapus</button>}{' '}
         {t.print && r.id && <>

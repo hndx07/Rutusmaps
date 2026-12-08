@@ -30,9 +30,23 @@ const OPENING_STYLE = `ATURAN PEMBUKAAN TULISAN (WAJIB, JANGAN GENERIK):
 - Jangan membuka Ringkasan, Deskripsi, atau Isi dengan pola definisi kamus seperti "Tempat ini adalah…", "Tempat ini merupakan…", "[Nama tempat] adalah…", atau "[Nama tempat] merupakan…". Hindari juga pembuka datar seperti "Artikel ini membahas…", "Berbicara tentang…", "Pada dasarnya…", dan "Tidak dapat dipungkiri…".
 - Mulai dari konteks yang paling khas dan relevan dengan bahasan: lanskap atau kondisi nyata, peristiwa/sejarah yang terverifikasi, persoalan yang melatarbelakangi topik, praktik masyarakat, perubahan, fungsi, atau detail yang membuat pembaca memahami mengapa topik ini layak diperhatikan.
 - Pilih satu pendekatan pembuka yang paling sesuai dengan materi; jangan memakai formula pembuka yang sama berulang kali untuk tempat atau artikel berbeda. Bangun kalimat pertama secara spesifik, bukan sekadar mengganti nama tempat pada pola kalimat yang sama.
-- Pembuka harus langsung membawa pembaca ke pokok bahasan, tetap informatif dan alami. Kreatif bukan berarti puitis berlebihan, dramatis, clickbait, atau promosi.
+- Pembuka harus langsung membawa pembaca ke pokok bahasan, tetap informatif dan alami. Kreatif boleh bernuansa puitis secukupnya (metafora atau perumpamaan yang berpijak pada fakta), tetapi bukan dramatis berlebihan, clickbait, atau promosi.
 - Jangan mengarang suasana, pengalaman inderawi, adegan, dialog, atau detail lapangan yang tidak didukung data/sumber. Jika konteks khas tidak dapat diverifikasi, gunakan fakta paling kuat yang tersedia sebagai pijakan pembuka.
 - Ringkasan 2–3 kalimat harus memiliki sudut masuk yang kuat dan memberi gambaran inti; paragraf pertama Deskripsi/Isi harus mengembangkan konteks itu, bukan mengulang Ringkasan dengan susunan kata berbeda.`;
+
+const STYLE = `ATURAN GAYA BAHASA & SUB-JUDUL (WAJIB):
+- Sub-judul ("# ", "## ") harus beragam bentuk dan tidak berpola sama. Jangan memakai label baku berulang seperti "Sejarah & latar", "Apa yang bisa dilihat", "Tips berkunjung" pada tiap tulisan. Tulis sub-judul yang tetap menjelaskan isi bagian, tetapi dengan rumusan berganti: frasa nominal pendek, pertanyaan, penanda waktu, nama benda atau tokoh, ungkapan figuratif, atau kalimat pendek. Dalam satu tulisan, jangan ada dua sub-judul dengan struktur kata yang sama. Dua sub-judul tetap baku: "# Pandangan penulis" dan "# Sumber & catatan" (bila dipakai).
+- Kurangi sampai nyaris tak terpakai: kata "melainkan" dan "sekadar", serta kalimat majemuk setara korelatif yang klise ("tidak hanya … tetapi juga …", "bukan hanya … melainkan …", "bukan … tetapi …"). Ganti dengan kalimat tunggal yang lugas, dua kalimat pendek, atau susunan lain. Hindari juga klise lain: "tak dapat dipungkiri", "hadir sebagai", "menjadi saksi bisu", "menyimpan sejuta cerita".
+- Variasikan panjang dan awalan kalimat. Jangan membuka tiga kalimat berturut-turut dengan kata yang sama.
+- Sesekali (kira-kira satu dari beberapa paragraf, bukan di tiap paragraf) boleh memakai bahasa agak puitis atau prosa yang metaforis untuk memperkaya diksi. Syaratnya: perumpamaan hanya menghias fakta yang sudah terverifikasi; ia tidak boleh menambah fakta, adegan, angka, atau peristiwa baru.
+- Gunakan orang pertama ("saya") HANYA bila bagian "PENGALAMAN ASLI PENULIS" di bawah terisi, dan hanya dari isi catatan itu. Bila kosong, tulis dari sudut pandang orang ketiga/editorial dan jangan mengaku pernah mengunjungi, melihat, mencicipi, atau mewawancarai apa pun.`;
+
+const EXPERIENCE = (v: Record<string, any>) => {
+  const x = String(v.exp ?? '').trim();
+  return x
+    ? `PENGALAMAN ASLI PENULIS (dari saya, dialami sendiri):\n${x}\nAnyam catatan ini ke dalam tulisan dengan suara penulis (orang pertama) di tempat yang paling relevan. Pertahankan detailnya apa adanya; jangan menambah adegan, dialog, atau perasaan yang tidak tertulis di sini. Bila catatan bertentangan dengan fakta terverifikasi, utamakan fakta dan catat di Laporan verifikasi.`
+    : `PENGALAMAN ASLI PENULIS: (tidak ada). Jangan menulis pengalaman pribadi, kesaksian lapangan, atau kalimat orang pertama.`;
+};
 
 const OPINI_MODES: [string, string][] = [
   ['auto', 'Otomatis (hanya bila topik membutuhkan)'],
@@ -128,9 +142,13 @@ BATAS KARAKTER PER KOLOM:
 - Jam buka ≤ 300 · Tiket ≤ 300 · Akses ≤ 500 · Fasilitas ≤ 500 · Kontak ≤ 300 (teks biasa satu baris, tanpa Markdown)
 - Teks alternatif sampul: satu kalimat deskriptif gambar sampul (≤ 140 karakter). Jangan membuat URL atau kunci uploads untuk Gambar sampul; file gambar tetap diunggah manual oleh admin.
 
-STRUKTUR ANJURAN Deskripsi: pembuka kontekstual yang khas → # Sejarah & latar → # Apa yang bisa dilihat/dilakukan → # Tips berkunjung → # Pandangan penulis (hanya bila mode opini aktif) → # Catatan & sumber. Pakai tabel/daftar hanya bila memang membantu.
+STRUKTUR ANJURAN Deskripsi: pembuka kontekstual yang khas → bagian latar sejarah → bagian tentang apa yang bisa dilihat atau dilakukan → bagian tentang tips berkunjung → # Pandangan penulis (hanya bila mode opini aktif) → # Sumber & catatan. Tiga bagian tengah diberi sub-judul kreatif sesuai aturan gaya, bukan label baku. Pakai tabel/daftar hanya bila memang membantu.
 
 ${OPENING_STYLE}
+
+${STYLE}
+
+${EXPERIENCE(v)}
 
 IDENTITAS TEMPAT:
 ${line('Nama tempat', v.title)}
@@ -188,6 +206,8 @@ ${AUTONOM}
 
 ${OPENING_STYLE}
 
+${STYLE}
+
 ${VERIFY(kind)}
 
 ${MD_RULES.split('\n').slice(0, 1).concat(MD_RULES.split('\n').slice(2, 4)).join('\n')}
@@ -210,9 +230,13 @@ BATAS KARAKTER PER KOLOM:
 - Lintang dan Bujur: koordinat WGS84 lokasi utama yang benar-benar dibahas; telusuri/verifikasi dari sumber peta tepercaya (mis. OpenStreetMap), format angka desimal, lintang -90..90 dan bujur -180..180. Jangan menebak. Jika lokasi tidak dapat dipastikan, isi kedua kolom dengan "-".
 - Jenis artikel: tulis persis "${v.artType}". Penulis ≤ 160 karakter. Tempat terkait harus berupa nama persis dari daftar tempat yang tersedia di CMS, dipisahkan koma; jika tidak ada yang cocok, isi "-". Jangan membuat ID atau nama tempat baru.
 
-STRUKTUR ANJURAN Isi: paragraf pembuka kontekstual yang memperlihatkan persoalan, situasi, atau detail paling relevan dan menjelaskan mengapa topik penting → 3–6 bagian ber-judul "# " → "# Pandangan penulis" (hanya bila mode opini aktif) → penutup/refleksi singkat → "# Sumber & catatan" (sumber dari saya + sumber tambahan yang kamu verifikasi).
+STRUKTUR ANJURAN Isi: paragraf pembuka kontekstual yang memperlihatkan persoalan, situasi, atau detail paling relevan dan menjelaskan mengapa topik penting → 3–6 bagian ber-judul "# " (sub-judul kreatif dan beragam sesuai aturan gaya) → "# Pandangan penulis" (hanya bila mode opini aktif) → penutup/refleksi singkat → "# Sumber & catatan" (sumber dari saya + sumber tambahan yang kamu verifikasi).
 
 ${OPENING_STYLE}
+
+${STYLE}
+
+${EXPERIENCE(v)}
 
 KONTEKS ARTIKEL:
 ${line('Topik / sudut pandang', v.title)}
@@ -287,6 +311,7 @@ ${FORMAT(labels)}`;
           </>}
           {multi('srcs', 'sources')}
           <Lbl t="Fakta mentah / catatan lapangan" hint="Tempel semua yang kamu tahu: tahun, nama, cerita, hasil survei. AI akan memverifikasinya dan hanya menambah fakta bila ada sumber yang tercatat.">{area('facts', 'Contoh: Dibangun 1913 oleh … Direnovasi 2018 … Pengelola: …', 9)}</Lbl>
+          {kind !== 'place_history' && <Lbl t="Pengalaman / catatan lapangan asli penulis (opsional)" hint="Hanya yang benar-benar dialami penulis. Bila diisi, AI menuliskannya dengan suara orang pertama; bila kosong, tulisan tetap editorial tanpa klaim pengalaman pribadi.">{area('exp', 'Contoh: Saya datang sore hari setelah hujan; jalan setapak masih licin, dan penjaga makam menceritakan …', 4)}</Lbl>}
           {common}
           {opini}
           <Lbl t="Arahan tambahan (opsional)">{area('extra', 'Contoh: tekankan aspek konservasi; sebut perbandingan dengan situs sejenis.', 3)}</Lbl>
