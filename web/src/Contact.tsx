@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { telegramNumberUrl } from '../../shared/siteFacts';
-import { useTurnstileKey } from './turnstile';
+import { useTurnstileKey, loadTurnstile } from './turnstile';
 import { usePicked } from './formPick';
 import { KONSULTASI, LAYANAN_OPTS, findOpt } from '../../shared/formOptions';
 
@@ -19,6 +19,7 @@ export default function Contact({ wa, email }: { wa?: string; email: string }) {
 
   useEffect(() => {
     if (state !== 'ready') return;
+    void loadTurnstile();
     let tries = 0;
     const id = setInterval(() => {
       if (window.turnstile && box.current && !wid.current) {

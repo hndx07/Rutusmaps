@@ -8,7 +8,7 @@ export function useContentState(): { c: Content | null; loading: boolean } {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     const ac = new AbortController(), timer = window.setTimeout(() => ac.abort(), 8000);
-    fetch('/api/public/content', { signal: ac.signal, cache: 'no-cache' })
+    fetch('/api/public/content', { signal: ac.signal })  // server sudah mengirim Cache-Control: no-cache; tanpa opsi cache agar cocok dengan <link rel=preload> di index.html
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (!d || typeof d !== 'object') return;

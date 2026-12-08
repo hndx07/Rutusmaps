@@ -41,7 +41,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<!-- Skrip Turnstile TIDAK dimuat di sini: baru diunduh saat formulir kontak / login portal membutuhkannya (loadTurnstile di src/turnstile.ts). -->
+<!-- Konten CMS diminta lebih awal, sejajar dengan unduhan JS, supaya skeleton cepat berganti konten. Permintaan fetch di useContent.ts memakai URL & mode yang sama. -->
+<link rel="preload" as="fetch" href="/api/public/content" crossorigin="anonymous">
 </head>
 <body>
 <div id="root"></div>

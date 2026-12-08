@@ -1,6 +1,7 @@
 // Widget Turnstile untuk formulir masuk/daftar (panel admin & portal). `token` hanya terisi setelah verifikasi lolos,
 // jadi tombol kirim cukup dinonaktifkan selama `token` kosong. Server tetap memeriksa token; ini lapisan di browser.
 import { useEffect, useRef, useState } from 'react';
+import { loadTurnstile } from './turnstile';
 
 type Widget = { render(el: HTMLElement, o: Record<string, unknown>): string; reset(id: string): void; remove(id: string): void };
 const widget = () => (window as unknown as { turnstile?: Widget }).turnstile;
@@ -10,6 +11,7 @@ export function useCaptcha(key: string, active = true, action?: string) {
   const [token, setToken] = useState(''), [blocked, setBlocked] = useState(false);
   useEffect(() => {
     if (!key || !active) return;
+    void loadTurnstile();
     let tries = 0;
     setBlocked(false);
     const id = setInterval(() => {

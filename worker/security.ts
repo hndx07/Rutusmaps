@@ -16,7 +16,7 @@ const CSP_BASE = [
   "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // 'unsafe-inline': React memakai atribut style
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://cdn.simpleicons.org",
   "connect-src 'self' https://cloudflareinsights.com",
   // Video tersemat (shared/embed.ts): hanya tiga origin ini; iframe baru dibuat setelah pengunjung menekan tombol putar (public/jm-embed.js).
   "frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com",

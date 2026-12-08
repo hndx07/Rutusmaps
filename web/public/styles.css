@@ -822,6 +822,7 @@ button:focus-visible, a:focus-visible {
 @keyframes skel{0%{background-position:100% 50%}100%{background-position:0 50%}}
 .skcell{padding:36px 32px 40px;min-height:430px}.skcell+.skcell{border-left:1px solid var(--line)}
 .skdcard{scroll-snap-align:start;background:var(--black);border-radius:18px;padding:24px;min-height:420px}
+.skclients{min-height:300px}.skclients-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:36px}.skclients-row .sk{height:72px;border-radius:14px}@media(max-width:760px){.skclients-row{grid-template-columns:repeat(2,1fr)}}
 .skacard{scroll-snap-align:start}.skacard>.sk:first-child{aspect-ratio:1.2;border-radius:16px}
 @media(max-width:860px){.skcell+.skcell{border-left:0;border-top:1px solid var(--line)}}
 @media(prefers-reduced-motion:reduce){.sk{animation:none}}

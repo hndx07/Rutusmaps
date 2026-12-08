@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CONTACT, contactLinks, CONTACT_ICON, KATALOG_PDF } from '../../shared/siteFacts';
 import WorldWalk from './WorldWalk';
+// Kanvas Swarm (dekoratif, di bawah layar) dipisah dari bundel utama; Suspense fallback null karena kotak .art sudah punya ukuran dari CSS.
+const Swarm = lazy(() => import('./Swarm'));
 import Defer from './Defer';
 import Deck from './Deck';
-import Swarm from './Swarm';
 import { useDragScroll } from './useDragScroll';
 import Reveal from './Reveal';
 import Catalog from './Catalog';
@@ -411,7 +412,7 @@ function Trust({ t, stats }: { t: Testimonial[]; stats?: Stats }) {
     if (qs[i]) cells.push(<Quote key={'q' + i} x={qs[i]} />);
     if (st[i]) cells.push(<div className="stat" key={'s' + i}><b>{st[i][0]}</b><span>{st[i][1]}</span></div>);
   }
-  cells.push(<div className="art" key="art" aria-hidden="true"><Swarm /></div>);
+  cells.push(<div className="art" key="art" aria-hidden="true"><Suspense fallback={null}><Swarm /></Suspense></div>);
   return (
     <section className="blue" id="trust" data-nav="blue" ref={root}>
       <i className="corners top" aria-hidden="true" />
@@ -486,8 +487,14 @@ function Technology() {
   );
 }
 
-function Clients({ items }: { items: Client[] }) {
+function Clients({ items, loading }: { items: Client[]; loading?: boolean }) {
   const list = items.filter(c => c.logo_key && COVER.test(c.logo_key));
+  // Selama data CMS belum tiba, tahan ruang dengan skeleton supaya bagian di bawahnya tidak melompat saat daftar klien muncul.
+  if (loading) return (
+    <section className="light clients" id="clients" data-nav="light" aria-busy="true">
+      <div className="wrap skclients" aria-hidden="true"><Sk w="90px" h={22} mt={0} /><Sk w="55%" h={34} mt={18} /><div className="skclients-row"><i className="sk" /><i className="sk" /><i className="sk" /><i className="sk" /></div></div>
+    </section>
+  );
   if (!list.length) return null;
   return (
     <section className="light clients" id="clients" data-nav="light">
@@ -615,6 +622,7 @@ function Progress() {
 
 // Chatbot dimuat terpisah (code-split) setelah halaman tampil, supaya tidak menambah beban muat awal.
 const Chat = lazy(() => import('./Chat'));
+
 function ChatLoader({ wa, email, services }: { wa: string; email: string; services: string[] }) {
   const [on, setOn] = useState(false);
   useEffect(() => { const t = setTimeout(() => setOn(true), 2500); return () => clearTimeout(t); }, []);
@@ -652,7 +660,7 @@ export default function App() {
         <Catalog />
         <Trust t={testi} stats={s?.stats} />
         <Ticker stats={s?.stats} />
-        <Clients items={c?.clients ?? []} />
+        <Clients items={c?.clients ?? []} loading={loading} />
         <Process />
         <Technology />
         <Articles items={c?.articles ?? []} loading={loading} />
