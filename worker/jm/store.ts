@@ -49,6 +49,15 @@ export async function listPlaces(db: D1Database, o: ListOpts): Promise<{ rows: P
   return { rows: await attachCats(db, results), total, page, per };
 }
 
+// Tempat paling sering dikunjungi (90 hari terakhir) dari analytics_daily; hanya halaman /tempat/{slug} (bukan /riwayat) dan hanya yang berstatus terbit.
+export async function topPlaces(db: D1Database, n = 8): Promise<PlaceCard[]> {
+  const { results } = await db.prepare(`SELECT ${CARD_COLS} ${CARD_FROM}
+    JOIN (SELECT SUBSTR(page_path,9) AS slug,SUM(page_views) AS views FROM analytics_daily
+      WHERE page_path LIKE '/tempat/%' AND page_path NOT LIKE '/tempat/%/%' AND date>=date('now','-90 day') GROUP BY page_path) v ON v.slug=p.slug
+    WHERE p.status='published' ORDER BY v.views DESC,p.title LIMIT ?`).bind(n).all<any>();
+  return attachCats(db, results);
+}
+
 export async function categoriesWithCount(db: D1Database): Promise<CatRow[]> {
   const { results } = await db.prepare(`SELECT c.id,c.name,c.slug,c.description,
     (SELECT COUNT(*) FROM place_categories pc JOIN places p ON p.id=pc.place_id WHERE pc.category_id=c.id AND p.status='published') AS n

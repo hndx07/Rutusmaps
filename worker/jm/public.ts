@@ -83,9 +83,12 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
   if (path === '/kebijakan-privasi') return render(c, V.privacy(c), req);
 
   if (parts.length === 0) {
-    const [featured, articles, history, cats, counts] = await Promise.all([
-      S.listPlaces(db, { per: 12 }), S.listArticles(db, { limit: 3 }), S.recentHistory(db, 4), S.categoriesWithCount(db), S.siteCounts(db)]);
-    return render(c, V.home(c, { featured: featured.rows, articles: articles.rows, history, cats, counts, mappable: counts.places > 0 }), req);
+    const [featured, articles, history, cats, counts, top] = await Promise.all([
+      S.listPlaces(db, { per: 12 }), S.listArticles(db, { limit: 8 }), S.recentHistory(db, 4), S.categoriesWithCount(db), S.siteCounts(db), S.topPlaces(db, 8)]);
+    // Spotlight: yang paling sering dikunjungi dulu; bila data kunjungan belum cukup (situs baru), dilengkapi tempat terbaru agar slider tidak kosong.
+    const spotlight = top.slice();
+    for (const r of featured.rows) { if (spotlight.length >= 8) break; if (!spotlight.some(x => x.id === r.id)) spotlight.push(r); }
+    return render(c, V.home(c, { featured: featured.rows, spotlight, articles: articles.rows, history, cats, counts, mappable: counts.places > 0 }), req);
   }
 
   if (parts[0] === 'peta' && parts.length === 1) {
