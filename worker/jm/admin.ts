@@ -332,7 +332,7 @@ async function remove(env: JmEnv, me: JmMe, name: string, id: string): Promise<R
 }
 
 // ---------- pengaturan situs ----------
-export const SITE_KEYS: Record<string, string[]> = { site: ['tagline', 'description', 'hero_title', 'hero_subtitle', 'hero_intro', 'tile_1_title', 'tile_1_desc', 'tile_2_title', 'tile_2_desc', 'tile_3_title', 'tile_3_desc', 'tile_4_title', 'tile_4_desc', 'categories_title', 'map_title', 'featured_title', 'history_title', 'articles_title', 'contact_email', 'footer_note'], social: SOCIALS.map(x => x.key), ads: ADS_KEYS };
+export const SITE_KEYS: Record<string, string[]> = { site: ['seo_title', 'tagline', 'description', 'hero_title', 'hero_subtitle', 'hero_intro', 'tile_1_title', 'tile_1_desc', 'tile_2_title', 'tile_2_desc', 'tile_3_title', 'tile_3_desc', 'tile_4_title', 'tile_4_desc', 'categories_title', 'map_title', 'featured_title', 'history_title', 'articles_title', 'contact_email', 'footer_note'], social: SOCIALS.map(x => x.key), ads: ADS_KEYS };
 async function siteApi(req: Request, env: JmEnv, me: JmMe, key?: string): Promise<Response> {
   if (req.method === 'GET') { const { results } = await env.DB.prepare('SELECT key,value FROM site_settings').all<any>(); return json(results.map(r => { try { return { key: r.key, value: JSON.parse(r.value) }; } catch { return { key: r.key, value: {} }; } })); }
   const keys = SITE_KEYS[key || '']; if (req.method !== 'PUT' || !keys) return json({ error: 'method' }, 405);

@@ -92,3 +92,11 @@ Tindak lanjut laporan pemeriksaan pasif `jendela-maps.com`:
 - **Lazy load & skeleton**: gambar konten (`img.im`) berdenyut ringan sampai termuat (`/jm-t.js` memberi `.ld`); MapLibre + `/jm-map.css` baru diunduh saat peta mendekati layar; globe beranda dimuat saat peramban senggang.
 
 Uji pertama setelah deploy: boleh set `CSP_REPORT_ONLY` = `"1"` sebentar, buka beranda, `/peta`, satu halaman tempat dan satu artikel, pastikan konsol bersih, lalu kembalikan ke `"0"`.
+
+## SEO halaman publik (Desember 2026)
+
+- `<title>` beranda: "Jendela Maps — Peta, Sejarah, dan Tempat Menarik di Nusantara", bisa diganti di Admin → Pengaturan → Judul SEO beranda.
+- Gambar konten tanpa teks alt di menu Media memakai alt cadangan (judul tempat/artikel/catatan). Logo dan ikon kartu sengaja `alt=""` (dekoratif, teksnya sudah ada di tautan) sesuai WCAG.
+- Deskripsi tempat tanpa ringkasan/isi memakai deskripsi otomatis yang unik per tempat; halaman wilayah memakai sampul tempat pertama sebagai OG image.
+- JSON-LD Place/TouristAttraction tidak lagi memuat `dateModified` (bukan properti Place di schema.org).
+- LCP: baris pertama kartu di /tempat, /destinasi, /sejarah, /tempat-unik, /artikel, dan /wilayah/* dimuat langsung (tidak lazy); slide "Tempat pilihan" di beranda tidak lagi diberi fetchpriority tinggi karena berada di bawah lipatan.
