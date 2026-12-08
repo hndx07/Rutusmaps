@@ -26,6 +26,22 @@
     if (prev) { prev.hidden = false; prev.addEventListener('click', function () { go(cur - 1); }); }
     if (next) { next.hidden = false; next.addEventListener('click', function () { go(cur + 1); }); }
     tr.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });
+    /* Berputar lewat geseran layar: slide terakhir + geser kiri → slide pertama; slide pertama + geser kanan → slide terakhir. */
+    var tx = 0, ty = 0, sStart = false, sEnd = false, lastScroll = 0, wl = 0;
+    var ends = function () { var m = tr.scrollWidth - tr.clientWidth, x = tr.scrollLeft; return { s: x <= 2, e: m > 2 && x >= m - 2 }; };
+    tr.addEventListener('scroll', function () { lastScroll = Date.now(); }, { passive: true });
+    tr.addEventListener('touchstart', function (ev) { var p = ev.touches[0]; tx = p.clientX; ty = p.clientY; var d = ends(); sStart = d.s; sEnd = d.e; }, { passive: true });
+    tr.addEventListener('touchend', function (ev) {
+      var p = ev.changedTouches[0], dx = p.clientX - tx, dy = p.clientY - ty;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx < 0 && sEnd) go(cur + 1); else if (dx > 0 && sStart) go(cur - 1);
+    }, { passive: true });
+    tr.addEventListener('wheel', function (ev) {
+      if (Math.abs(ev.deltaX) <= Math.abs(ev.deltaY) || Math.abs(ev.deltaX) < 30) return;
+      var now = Date.now(); if (now - wl < 900 || now - lastScroll < 150) return;
+      var d = ends();
+      if (ev.deltaX > 0 && d.e) { wl = now; go(cur + 1); } else if (ev.deltaX < 0 && d.s) { wl = now; go(cur - 1); }
+    }, { passive: true });
     sync();
   } catch (e) {}
 })();
