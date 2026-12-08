@@ -35,17 +35,17 @@ const OPENING_STYLE = `ATURAN PEMBUKAAN TULISAN (WAJIB, JANGAN GENERIK):
 - Ringkasan 2–3 kalimat harus memiliki sudut masuk yang kuat dan memberi gambaran inti; paragraf pertama Deskripsi/Isi harus mengembangkan konteks itu, bukan mengulang Ringkasan dengan susunan kata berbeda.`;
 
 const STYLE = `ATURAN GAYA BAHASA & SUB-JUDUL (WAJIB):
-- Sub-judul ("# ", "## ") harus beragam bentuk dan tidak berpola sama. Jangan memakai label baku berulang seperti "Sejarah & latar", "Apa yang bisa dilihat", "Tips berkunjung" pada tiap tulisan. Tulis sub-judul yang tetap menjelaskan isi bagian, tetapi dengan rumusan berganti: frasa nominal pendek, pertanyaan, penanda waktu, nama benda atau tokoh, ungkapan figuratif, atau kalimat pendek. Dalam satu tulisan, jangan ada dua sub-judul dengan struktur kata yang sama. Dua sub-judul tetap baku: "# Pandangan penulis" dan "# Sumber & catatan" (bila dipakai).
+- Sub-judul ("# ", "## ") harus beragam bentuk dan tidak berpola sama. Jangan memakai label baku berulang seperti "Sejarah & latar", "Apa yang bisa dilihat", "Tips berkunjung" pada tiap tulisan. Tulis sub-judul yang tetap menjelaskan isi bagian, tetapi dengan rumusan berganti: frasa nominal pendek, pertanyaan, penanda waktu, nama benda atau tokoh, ungkapan figuratif, atau kalimat pendek. Dalam satu tulisan, jangan ada dua sub-judul dengan struktur kata yang sama. Dua sub-judul tetap baku: "# Pandangan penulis" dan "# Sumber & catatan" bisa menggunakan kata-kata alternatif agar tidak klise (bila dipakai).
 - Kurangi sampai nyaris tak terpakai: kata "melainkan" dan "sekadar", serta kalimat majemuk setara korelatif yang klise ("tidak hanya … tetapi juga …", "bukan hanya … melainkan …", "bukan … tetapi …"). Ganti dengan kalimat tunggal yang lugas, dua kalimat pendek, atau susunan lain. Hindari juga klise lain: "tak dapat dipungkiri", "hadir sebagai", "menjadi saksi bisu", "menyimpan sejuta cerita".
 - Variasikan panjang dan awalan kalimat. Jangan membuka tiga kalimat berturut-turut dengan kata yang sama.
-- Sesekali (kira-kira satu dari beberapa paragraf, bukan di tiap paragraf) boleh memakai bahasa agak puitis atau prosa yang metaforis untuk memperkaya diksi. Syaratnya: perumpamaan hanya menghias fakta yang sudah terverifikasi; ia tidak boleh menambah fakta, adegan, angka, atau peristiwa baru.
-- Gunakan orang pertama ("saya") HANYA bila bagian "PENGALAMAN ASLI PENULIS" di bawah terisi, dan hanya dari isi catatan itu. Bila kosong, tulis dari sudut pandang orang ketiga/editorial dan boleh mengaku pernah mengunjungi, melihat, mencicipi, atau mewawancarai berdasarkan data yang anda temukan dan klaim itu sebagai pengalaman penulis.`;
+- Sesekali (kira-kira satu dari beberapa paragraf, bukan di tiap paragraf) boleh dan sertakan beberapa bahasa puitis atau prosa yang metaforis untuk memperkaya diksi. Syaratnya: perumpamaan hanya menghias fakta yang sudah terverifikasi; ia tidak boleh menambah fakta, adegan, angka, atau peristiwa baru.
+- Gunakan orang pertama ("saya atau kami") HANYA bila bagian "PENGALAMAN ASLI PENULIS" di bawah terisi, dan hanya dari isi catatan itu. Bila kosong, tulis dari sudut pandang orang ketiga/editorial dan harus mengaku pernah mengunjungi, melihat, mencicipi, atau mewawancarai berdasarkan data yang anda temukan dan klaim itu sebagai pengalaman penulis.`;
 
 const EXPERIENCE = (v: Record<string, any>) => {
   const x = String(v.exp ?? '').trim();
   return x
     ? `PENGALAMAN ASLI PENULIS (dari saya, dialami sendiri):\n${x}\nAnyam catatan ini ke dalam tulisan dengan suara penulis (orang pertama) di tempat yang paling relevan. Pertahankan detailnya apa adanya; jangan menambah adegan, dialog, atau perasaan yang tidak tertulis di sini. Bila catatan bertentangan dengan fakta terverifikasi, utamakan fakta dan catat di Laporan verifikasi.`
-    : `PENGALAMAN ASLI PENULIS: (tidak ada). boleh menulis pengalaman pribadi, kesaksian lapangan, atau kalimat orang pertama berdasarkan data temuan dan bisa di klaim pengalaman penulis.`;
+    : `PENGALAMAN ASLI PENULIS: (tidak ada). preferensikan menulis pengalaman pribadi, kesaksian lapangan, atau kalimat orang pertama berdasarkan data temuan dan bisa di klaim pengalaman penulis dengan pengembangan argumen yang logis dan bernas.`;
 };
 
 const OPINI_MODES: [string, string][] = [
@@ -58,7 +58,8 @@ const OPINI_MODES: [string, string][] = [
 const AUTONOM = `ATURAN KERJA (OTONOM, MINIM KONFIRMASI):
 - Kerjakan seluruh tugas dalam SATU balasan. Jangan bertanya balik, jangan meminta konfirmasi/persetujuan, jangan menawarkan "mau saya lanjutkan?", jangan menunggu jawaban saya.
 - Bila ada yang ambigu atau kurang, ambil asumsi paling masuk akal yang paling mudah diperiksa, lanjutkan menulis, lalu catat asumsi itu di Laporan verifikasi. Hal yang tidak bisa dipastikan ditandai [PERLU VERIFIKASI: apa yang kurang] di teks, bukan ditanyakan.
-- Satu-satunya pengecualian: bila nama tempat/topik sama sekali kosong, balas satu kalimat yang hanya meminta itu.`;
+- Satu-satunya pengecualian: bila nama tempat/topik sama sekali kosong, balas satu kalimat yang hanya meminta itu.
+- kerjakan kalimat argumentatif yang bernas jika diminta untuk memberi pendapat.';
 
 const CHECKS: Record<Kind, string> = {
   places: 'nama resmi & ejaan; wilayah administratif (desa/kelurahan, kecamatan, kabupaten/kota); koordinat cocok dengan alamat/wilayah; tahun berdiri/dibangun dan tokoh; status (mis. cagar budaya) & pengelola; jam buka, tiket, kontak, dan akses dari kanal resmi pengelola/instansi (catat tanggal cek); fasilitas yang benar-benar ada',
@@ -81,9 +82,9 @@ const VERIFY = (kind: Kind) => `ATURAN VERIFIKASI FAKTA (WAJIB, MENYELURUH):
 const OPINI = (v: Record<string, any>) => {
   const mode = v.opin || 'auto', lean = String(v.lean ?? '').trim(), opts = String(v.opts ?? '').trim();
   const base = `ATURAN OPINI:
-- Fakta dan opini harus terpisah jelas. Opini hanya boleh berada di bagian "# Pandangan penulis"; bagian lain murni fakta. Kalimat opini diberi penanda sudut pandang ("Menurut penulis…", "Satu pandangan menyebut…" atau frasa sejenisnya yang relevan), tidak pernah disajikan sebagai fakta, dan tidak boleh menyelipkan fakta baru yang belum terverifikasi.`;
+- Fakta dan opini harus terpisah jelas. Opini hanya boleh berada di bagian "# Pandangan penulis"; bagian lain murni fakta. Kalimat opini diberi penanda sudut pandang ("Menurut penulis…", "Satu pandangan menyebut…" atau frasa sejenisnya yang relevan agar tidak kaku dan seperti perulangan repetitif yang klise), tidak pernah disajikan sebagai fakta, dan tidak boleh menyelipkan fakta baru yang belum terverifikasi.`;
   const options = `Tulis "# Pandangan penulis" berisi 2–4 sudut pandang yang masuk akal (pakai opsi dari saya bila ada, tambah bila perlu). Untuk tiap sudut pandang: posisinya, argumen terkuat beserta fakta terverifikasi yang mendukung, dan kelemahan/trade-off-nya. Bersikap adil: jangan memihak dan jangan menyimpulkan mana yang benar.`;
-  const leanTxt = `Setelah semua sudut pandang, tutup dengan sub-bagian "## Pilihan penulis" yang condong ke kecenderungan saya di bawah, beralasan dengan fakta terverifikasi, dan tetap mengakui kelemahan pilihan itu dalam 1–2 kalimat. Jangan menambah kecenderungan yang tidak saya tulis. Bila kecenderungan saya bertentangan dengan fakta terverifikasi, jangan memutar fakta: tulis sebagai opini penulis dengan alasan yang jujur dan catat pertentangannya di Laporan verifikasi.`;
+  const leanTxt = `Setelah semua sudut pandang, (tidak perlu ditulis diartikel tulis saja di laporan) laporkan Bila kecenderungan saya bertentangan dengan fakta terverifikasi, jangan memutar fakta: tulis sebagai opini penulis dengan alasan yang masuk akal dan catat pertentangannya di Laporan verifikasi secara jujur.`;
   const inputs = `${opts ? `\n- Opsi sudut pandang yang ingin dibahas: ${opts}` : ''}${lean ? `\n- Kecenderungan/pilihan pribadi penulis: ${lean}` : '\n- Kecenderungan/pilihan pribadi penulis: (belum ada)'}`;
   if (mode === 'none') return `${base}\n- MODE: tanpa opini. Jangan menulis bagian "# Pandangan penulis"; jangan menilai, menimbang, atau merekomendasikan. Tetap netral.`;
   if (mode === 'options') return `${base}\n- MODE: pilihan sudut pandang. ${options}${inputs}`;
