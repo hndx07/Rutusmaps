@@ -55,7 +55,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=16"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=17"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -75,7 +75,7 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <div class="wrap ft-mid">${socialHtml(c.settings.social)}<div class="ft-bar"><p class="ft-c">© ${new Date().getUTCFullYear()} ${name}</p><nav class="ft-l" aria-label="Info"><a href="/kebijakan-privasi">Kebijakan Privasi</a><a href="mailto:${BRAND.email}">Hubungi kami</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}</nav></div></div>
 <div class="wrap cred"><svg class="cred-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg><span>developed by</span> <a href="https://rutusdev.com" rel="noopener" aria-label="Dikembangkan oleh @hndx07 — rutusdev.com">@hndx07</a></div>
 <div class="ft-mark" aria-hidden="true"><span>Jendela-maps</span></div></footer>
-<script src="/jm-t.js" defer${nn}></script><script src="/jm-embed.js?v=1" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js?v=2" defer${nn}></script>` : ''}${p.globe ? `<script src="/jm-slide.js?v=2" defer${nn}></script><script src="/jm-rail.js?v=2" defer${nn}></script>` : ''}</body></html>`;
+<script src="/jm-t.js" defer${nn}></script><script src="/jm-embed.js?v=1" defer${nn}></script>${adsJs}${beacon}${p.map ? `<script type="module"${nn} src="/jm-map.js"></script>` : ''}${p.globe ? `<script type="module"${nn} src="/jm-globe.js"></script>` : ''}${p.globe ? `<script src="/jm-fx.js?v=2" defer${nn}></script>` : ''}${p.globe ? `<script src="/jm-slide.js?v=3" defer${nn}></script><script src="/jm-rail.js?v=3" defer${nn}></script>` : ''}</body></html>`;
 }
 
 // ---------- potongan umum ----------
@@ -141,7 +141,7 @@ export function articleRail(rows: ArticleCard[]): string {
   return `<div class="ar-in" data-rail>${tabs}<div class="rx-v"><button type="button" class="rx-nav rx-prev ar-nav" aria-label="Artikel sebelumnya" hidden>${CHEV_L}</button><ul class="rx-tr ar-tr" tabindex="0" aria-label="Artikel terbaru">${cards}</ul><button type="button" class="rx-nav rx-next ar-nav" aria-label="Artikel berikutnya" hidden>${CHEV_R}</button></div></div>`;
 }
 
-// Panduan singkat memakai peta (beranda: ringkas; halaman Peta: lengkap dengan filter). <details open> agar langsung terbaca tapi bisa dilipat.
+// Panduan singkat memakai peta (beranda: ringkas; halaman Peta: lengkap dengan filter). <details> tertutup; hanya terbuka bila pengunjung membukanya.
 export function mapGuide(full: boolean): string {
   const steps = [
     `<b>Geser dan perbesar.</b> Seret peta untuk berpindah, pakai tombol + / − di kanan atas, atau cubit layar.${full ? '' : ' Di beranda, geser dengan dua jari (ponsel) atau tahan Ctrl sambil menggulir (komputer) agar halaman tetap bisa digulir.'}`,
@@ -149,7 +149,7 @@ export function mapGuide(full: boolean): string {
     `<b>Ketuk titik untuk membuka tempat.</b> Kartu kecil menampilkan nama, kategori, dan wilayah; pilih <em>Buka tempat</em> untuk melihat halaman lengkapnya: ringkasan, dokumentasi perubahan dari tahun ke tahun, sumber, dan info kunjungan.`,
     ...(full ? [`<b>Saring dengan Kategori dan Wilayah</b> di atas peta lalu tekan <em>Terapkan</em>, misalnya hanya wisata alam di satu provinsi. Daftar tempat di bawah peta memuat isi yang sama dalam bentuk teks.`, `<b>Dari halaman tempat atau wilayah</b>, tautan <em>Lihat di peta</em> langsung membawa Anda ke lokasinya.`] : []),
   ];
-  return `<details class="mg" open><summary>Cara memakai peta</summary><p class="mg-lead">Peta ini cara tercepat menemukan tempat dan tulisan yang sudah dibuat di Jendela Maps: temukan lokasinya dulu, lalu buka halamannya.</p><ol class="mg-l">${steps.map(x => `<li>${x}</li>`).join('')}</ol>${full ? '' : '<p class="mg-more"><a href="/peta">Buka peta penuh dengan filter kategori dan wilayah →</a></p>'}</details>`;
+  return `<details class="mg"><summary>Cara memakai peta</summary><p class="mg-lead">Peta ini cara tercepat menemukan tempat dan tulisan yang sudah dibuat di Jendela Maps: temukan lokasinya dulu, lalu buka halamannya.</p><ol class="mg-l">${steps.map(x => `<li>${x}</li>`).join('')}</ol>${full ? '' : '<p class="mg-more"><a href="/peta">Buka peta penuh dengan filter kategori dan wilayah →</a></p>'}</details>`;
 }
 
 // ---------- Beranda ----------

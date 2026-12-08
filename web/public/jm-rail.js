@@ -35,13 +35,21 @@
       var cs = getComputedStyle(tr), g = parseFloat(cs.columnGap || cs.gap) || 0;
       return c.offsetWidth + g;
     };
-    var by = function (d) { tr.scrollBy({ left: d * step(), behavior: reduce ? 'auto' : 'smooth' }); };
+    var by = function (d) {
+      var max = tr.scrollWidth - tr.clientWidth, x = tr.scrollLeft, beh = reduce ? 'auto' : 'smooth';
+      if (max <= 2) return;
+      /* berputar: di kartu terakhir "berikutnya" kembali ke awal, di kartu pertama "sebelumnya" lompat ke akhir */
+      if (d > 0 && x >= max - 2) tr.scrollTo({ left: 0, behavior: beh });
+      else if (d < 0 && x <= 2) tr.scrollTo({ left: max, behavior: beh });
+      else tr.scrollBy({ left: d * step(), behavior: beh });
+    };
     var sync = function () {
       raf = 0;
       var list = vis(), max = tr.scrollWidth - tr.clientWidth, x = tr.scrollLeft;
       var atStart = x <= 2, atEnd = max <= 2 || x >= max - 2;
-      if (prev) { prev.hidden = false; prev.disabled = atStart; }
-      if (next) { next.hidden = false; next.disabled = atEnd; }
+      var still = max <= 2; /* tombol selalu aktif (berputar) kecuali tidak ada yang bisa digeser */
+      if (prev) { prev.hidden = false; prev.disabled = still; }
+      if (next) { next.hidden = false; next.disabled = still; }
       if (bar) bar.style.setProperty('--p', (tr.scrollWidth > 0 ? Math.min(1, (x + tr.clientWidth) / tr.scrollWidth) : 1).toFixed(4));
       if (num && list.length) {
         var i = atEnd && max > 2 ? list.length : Math.min(list.length, Math.round(x / step()) + 1);
