@@ -1,5 +1,5 @@
 /* Slide "Tempat pilihan" beranda Jendela Maps. Geser/swipe memakai scroll-snap bawaan peramban;
-   skrip ini hanya menyinkronkan titik penunjuk dan tombol sebelumnya/berikutnya. Tanpa JS slide tetap bisa digeser. */
+   skrip ini menyinkronkan titik penunjuk, tombol sebelumnya/berikutnya, dan penanda thumbnail (thumbnail adalah tautan langsung). Tanpa JS slide tetap bisa digeser. */
 (function () {
   try {
     var root = document.querySelector('[data-fp]'); if (!root) return;
@@ -22,7 +22,7 @@
     tr.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(sync); }, { passive: true });
     addEventListener('resize', function () { go(cur); });
     dots.forEach(function (d, k) { d.addEventListener('click', function () { go(k); }); });
-    thumbs.forEach(function (d) { d.addEventListener('click', function () { go(Number(d.getAttribute('data-fp-thumb')) || 0); }); });
+    /* thumbnail = tautan biasa ke halaman tempat; tidak dicegat */
     if (prev) { prev.hidden = false; prev.addEventListener('click', function () { go(cur - 1); }); }
     if (next) { next.hidden = false; next.addEventListener('click', function () { go(cur + 1); }); }
     tr.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); } });

@@ -170,7 +170,7 @@ html.ads-on .ad{display:block}.ad.empty{display:none!important}
 .fp.solo{grid-template-columns:minmax(0,1fr)}
 .fp-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(10px,2cqw,22px);min-width:0}
 .fp-l li{min-width:0}
-.fp-i{width:100%;min-width:0;display:flex;gap:clamp(8px,1.8cqw,16px);align-items:flex-start;text-align:left;padding:0;border:0;background:transparent;font:inherit;cursor:pointer;color:var(--gx)}
+.fp-i{text-decoration:none;width:100%;min-width:0;display:flex;gap:clamp(8px,1.8cqw,16px);align-items:flex-start;text-align:left;padding:0;border:0;background:transparent;font:inherit;cursor:pointer;color:var(--gx)}
 .fp-t{flex:none;display:block;width:clamp(56px,12cqw,112px);aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--gl)}
 .fp-t img,.fp-t .ph{width:100%;height:100%;object-fit:cover;min-height:0}
 .fp-x{min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -213,3 +213,20 @@ html.ads-on .ad{display:block}.ad.empty{display:none!important}
 .place-summary{max-width:900px;margin:18px 0 22px;font-size:clamp(1.05rem,1.55vw,1.2rem);line-height:1.75;color:var(--dim)}
 .det>.cover{margin-top:0}
 @media(max-width:700px){.place-summary{margin:14px 0 18px;font-size:1rem;line-height:1.75}}
+
+/* ===== Footer gaya Netlify: ikon sosial, garis, bar tautan mono huruf kapital, wordmark raksasa putih-gradasi terpotong di dasar. Warna latar tetap. ===== */
+.ft{container-type:inline-size;overflow:hidden;position:relative}
+.ft-mid{padding-top:4px}
+.ft-mid .ft-soc{margin:0 0 22px}
+.ft-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 28px;border-top:1px solid rgba(255,255,255,.25);padding:18px 0 6px;font-family:ui-monospace,"IBM Plex Mono",SFMono-Regular,Menlo,Consolas,monospace;font-size:.76rem;letter-spacing:.09em;text-transform:uppercase}
+.ft-bar p{margin:0;color:#D3EAF5}
+.ft .ft-l{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px 26px;font-size:inherit}
+.ft .ft-l a,.ft .ft-l .lk{color:#fff;text-decoration:none;font:inherit;letter-spacing:inherit;text-transform:inherit;opacity:.92;transition:opacity .2s,color .2s}
+.ft .ft-l a:hover,.ft .ft-l a:focus-visible,.ft .ft-l .lk:hover,.ft .ft-l .lk:focus-visible{opacity:1;color:#BFF0FF}
+.ft .ft-n{margin:6px 0 0;font-size:.8rem;color:#D3EAF5}
+.ft .cred{padding-top:12px;padding-bottom:0;justify-content:flex-start}
+.ft-mark{position:relative;margin-top:clamp(8px,2cqw,28px);height:.7em;font-size:13.2vw;font-size:13.2cqw;line-height:1;overflow:hidden;text-align:center;user-select:none;pointer-events:none}
+.ft-mark span{display:block;white-space:nowrap;font-family:var(--f);font-weight:800;letter-spacing:-.045em;line-height:1;transform:translateY(-.06em);
+  background:linear-gradient(90deg,#fff 0%,#fff 58%,#D6F6FF 82%,#BFF0FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  -webkit-mask-image:linear-gradient(180deg,#000 8%,rgba(0,0,0,.55) 55%,transparent 98%);mask-image:linear-gradient(180deg,#000 8%,rgba(0,0,0,.55) 55%,transparent 98%)}
+@media(max-width:700px){.ft-bar{font-size:.7rem;letter-spacing:.06em}.ft .ft-l{gap:6px 18px}}
