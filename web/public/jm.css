@@ -418,7 +418,11 @@ dt{margin-top:16px;letter-spacing:.03em}dd{margin-top:4px;line-height:1.6}
   .ft-bar{font-size:.72rem;letter-spacing:.04em}
 }
 
-/* ===== v19: kalimat pembuka (ringkasan tempat & kutipan awal artikel): tanpa bingkai, hanya huruf berwarna biru tema ===== */
-.place-summary,.art>.lead2{color:#0A6CBF;font-weight:500;text-wrap:pretty}
-.place-summary{max-width:900px;margin:20px 0 26px;font-size:clamp(1.08rem,1.7vw,1.3rem);line-height:1.85}
-@media(max-width:700px){.place-summary{margin:16px 0 20px;font-size:1.04rem;line-height:1.8}}
+/* ===== v20: kalimat pembuka (ringkasan tempat & kutipan awal artikel): huruf miring tebal berwarna gradasi footer, gaya kutipan tanpa bingkai ===== */
+.place-summary,.art>.lead2{position:relative;font-style:italic;font-weight:700;line-height:1.75;text-wrap:pretty;padding-left:clamp(44px,7vw,70px);
+  background:linear-gradient(120deg,#23864A 0%,#10899A 32%,#0A6CBF 66%,#104E92 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.place-summary::before,.art>.lead2::before{content:"\201C";position:absolute;left:0;top:-.1em;font:700 clamp(4.2rem,9vw,6.2rem)/1 Georgia,"Times New Roman",serif;font-style:normal;color:#10899A;-webkit-text-fill-color:#10899A;opacity:.38;pointer-events:none}
+.place-summary::after,.art>.lead2::after{content:"\201D";font-family:Georgia,"Times New Roman",serif;font-style:normal;font-weight:700;margin-left:.15em}
+.place-summary{max-width:900px;margin:22px 0 28px;font-size:clamp(1.1rem,1.8vw,1.32rem)}
+@media(max-width:700px){.place-summary{margin:18px 0 22px;font-size:1.06rem;line-height:1.7}.place-summary::before,.art>.lead2::before{font-size:3.8rem;top:-.05em}}
+@media print{.place-summary,.art>.lead2{background:none;-webkit-text-fill-color:currentColor;color:#104E92}}

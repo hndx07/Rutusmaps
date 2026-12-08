@@ -55,7 +55,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=19"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=21"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -306,8 +306,9 @@ export function articleDetail(c: Ctx, d: { a: any; places: PlaceCard[]; related:
   const edited = pub && upd && Date.parse(upd) - Date.parse(pub) > 864e5 ? dateId(upd) : '';
   const meta = [pub ? `<time datetime="${esc(pub)}">${dateId(pub)}</time>` : '', esc(a.author_name || 'Tim Editorial'), `±${mins} menit baca`, edited ? `Diperbarui ${edited}` : ''].filter(Boolean).join(' · ');
   const body = `<article class="wrap art"><header><div class="chips"><span class="chip">${esc(ARTICLE_LABEL[a.article_type] || a.article_type)}</span></div><h1>${esc(a.title)}</h1><p class="dim meta">${meta}</p></header>
+${a.excerpt ? `<p class="lead2">${esc(a.excerpt)}</p>` : ''}
 ${a.cover_key ? `<figure class="cover">${img(a.cover_key, a.cover_alt || a.title, { w: a.cover_w, h: a.cover_h, sizes: '(min-width:1100px) 900px, 100vw', eager: true })}${a.cover_credit ? `<figcaption>Foto: ${esc(a.cover_credit)}</figcaption>` : ''}</figure>` : ''}
-${a.excerpt ? `<p class="lead2">${esc(a.excerpt)}</p>` : ''}${toc(doc.headings)}<div class="prose">${ads.html}</div>
+${toc(doc.headings)}<div class="prose">${ads.html}</div>
 ${d.places.length ? `<section class="sec"><h2>Tempat dalam artikel ini</h2><div class="grid">${d.places.map(x => placeCard(x)).join('')}</div></section>` : ''}
 ${d.prev || d.next ? `<nav class="pn" aria-label="Artikel sebelum dan sesudah">${pnLink(d.prev, 'prev')}${pnLink(d.next, 'next')}</nav>` : ''}
 ${d.related.length ? `<section class="sec"><h2>Artikel terkait</h2><div class="grid">${d.related.map(x => articleCard(x)).join('')}</div></section>` : ''}</article>`;
