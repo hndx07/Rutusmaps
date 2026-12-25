@@ -1,5 +1,6 @@
 // Router publik Jendela Maps: halaman SSR (HTML crawlable), sitemap, robots, dan API peta/pencarian.
 import { ARTICLE_TYPES, BRAND, CATEGORY_GROUPS, PER_PAGE_PUBLIC, SLUG_RE } from '../../shared/jm';
+import { HIKE_CATEGORY } from '../../shared/hiking';
 import { mediaPath } from '../../shared/media';
 import { imageKeys, json, origin, type JmEnv } from './util';
 import { adConfig, adsTxt, nonce as newNonce } from './ads';
@@ -30,7 +31,7 @@ async function sitemap(env: JmEnv, o: string): Promise<Response> {
   const gal = new Map<string, any[]>(); for (const g of d.gallery) { const a = gal.get(g.slug) || []; if (a.length < 20) { a.push(g); gal.set(g.slug, a); } }
   const img = (k?: string, alt?: string) => (k ? `<image:image><image:loc>${xml(/^demo\/[a-z0-9-]+\.webp$/.test(k) ? `${o}/${k}` : `${o}${mediaPath(k, alt)}?w=1280`)}</image:loc>${alt ? `<image:caption>${xml(alt)}</image:caption>` : ''}</image:image>` : '');
   const u = (path: string, extra = '') => `<url><loc>${xml(o + path)}</loc>${extra}</url>`;
-  const rows = [...['/', '/peta', '/tempat', '/destinasi', '/sejarah', '/tempat-unik', '/artikel', '/wilayah', '/kebijakan-privasi'].map(p => u(p)),
+  const rows = [...['/', '/peta', '/tempat', '/destinasi', '/pendakian', '/sejarah', '/tempat-unik', '/artikel', '/wilayah', '/kebijakan-privasi'].map(p => u(p)),
     ...d.places.flatMap(p => [u(`/tempat/${p.slug}`, day(p.updated_at) + img(p.r2_key, p.alt_text) + (gal.get(p.slug) || []).filter(g => g.r2_key !== p.r2_key).map(g => img(g.r2_key, g.alt_text)).join('')), ...(p.has_history ? [u(`/tempat/${p.slug}/riwayat`, day(p.updated_at))] : [])]),
     ...d.articles.map(a => u(`/artikel/${a.slug}`, day(a.updated_at) + img(a.r2_key, a.alt_text))),
     ...d.regions.map(r => u(`/wilayah/${r.slug}`, day(r.updated_at)))];
@@ -45,7 +46,7 @@ const robots = (o: string) => new Response(`User-agent: *\nAllow: /\nDisallow: /
 export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext): Promise<Response | null> {
   const url = new URL(req.url), path = url.pathname.replace(/(.)\/$/, '$1'), sp = url.searchParams;
   const parts = path.split('/').filter(Boolean), method = req.method;
-  const mine = parts.length === 0 || ['peta', 'tempat', 'destinasi', 'sejarah', 'tempat-unik', 'artikel', 'wilayah', 'kebijakan-privasi', 'sitemap.xml', 'robots.txt', 'feed.xml', 'atom.xml', 'rss.xml', 'ads.txt'].includes(parts[0]) || (parts[0] === 'api' && parts[1] === 'jm');
+  const mine = parts.length === 0 || ['peta', 'tempat', 'destinasi', 'pendakian', 'sejarah', 'tempat-unik', 'artikel', 'wilayah', 'kebijakan-privasi', 'sitemap.xml', 'robots.txt', 'feed.xml', 'atom.xml', 'rss.xml', 'ads.txt'].includes(parts[0]) || (parts[0] === 'api' && parts[1] === 'jm');
   if (!mine) return null;
   if (!env.DB) return new Response('Basis data D1 (binding DB) belum terhubung. Lihat docs/JENDELA-MAPS.md.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   const o = origin(env, req);
@@ -97,9 +98,9 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
     return render(c, V.mapPage(c, { cats, regions, f, list: list.rows, total: list.total }), req);
   }
 
-  const dirCfg: Record<string, { title: string; intro: string; active: string; slugs?: string[] }> = {
+  const dirCfg: Record<string, { title: string; intro: string; active: string; slugs?: string[]; mapCat?: string }> = {
     tempat: { title: 'Tempat', intro: 'Direktori tempat di Nusantara: cari, saring menurut kategori dan wilayah, lalu telusuri ceritanya.', active: 'tempat' },
-    destinasi: { ...CATEGORY_GROUPS.destinasi, active: 'destinasi' }, sejarah: { ...CATEGORY_GROUPS.sejarah, active: 'sejarah' }, 'tempat-unik': { ...CATEGORY_GROUPS['tempat-unik'], active: 'unik' },
+    destinasi: { ...CATEGORY_GROUPS.destinasi, active: 'destinasi' }, pendakian: { ...CATEGORY_GROUPS.pendakian, active: 'pendakian', mapCat: HIKE_CATEGORY }, sejarah: { ...CATEGORY_GROUPS.sejarah, active: 'sejarah' }, 'tempat-unik': { ...CATEGORY_GROUPS['tempat-unik'], active: 'unik' },
   };
   if (dirCfg[parts[0]] && parts.length === 1) {
     const cfg = dirCfg[parts[0]], q = (sp.get('q') || '').trim().slice(0, 80);
@@ -108,7 +109,7 @@ export async function jmPublic(req: Request, env: JmEnv, ctx: ExecutionContext):
     const groupCats = cfg.slugs ? cats.filter(x => cfg.slugs!.includes(x.slug)) : undefined;
     if (cfg.slugs && f.kategori && !cfg.slugs.includes(f.kategori)) f.kategori = undefined;
     const list = await S.listPlaces(db, { q: f.q, categories: f.kategori ? [f.kategori] : cfg.slugs, region: f.wilayah, sort: f.sort, page: num(sp.get('page')) });
-    return render(c, V.directory(c, { title: cfg.title, intro: cfg.intro, base: '/' + parts[0], active: cfg.active, list, cats, regions, f, groupCats }), req);
+    return render(c, V.directory(c, { title: cfg.title, intro: cfg.intro, base: '/' + parts[0], active: cfg.active, list, cats, regions, f, groupCats, mapCat: cfg.mapCat }), req);
   }
 
   if (parts[0] === 'tempat' && parts.length >= 2 && parts.length <= 3) {

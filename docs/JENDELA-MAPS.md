@@ -74,6 +74,7 @@ Autentikasi admin dipindahkan ke Cloudflare Access. Halaman admin dan API admin 
 - Kolom tambahan: `places.featured`, `places.visit_*`, `place_history.correction_note`, `articles.article_type`.
 - Kolom `analytics_daily.sessions` = sesi yang **dimulai** di halaman itu (agar tidak ganda); total pengunjung/sesi diambil dari `analytics_totals`, bukan menjumlah baris `analytics_daily`.
 - Pengelompokan `/destinasi`, `/sejarah`, `/tempat-unik` → kategori ada di `shared/jm.ts` (`CATEGORY_GROUPS`); sesuaikan bila perlu.
+- **Pendakian gunung** (`/pendakian`, migrasi `0006_pendakian.sql`): kolom `places.hike_*` + kategori `pendakian-gunung`. Tempat muncul di `/pendakian` bila kategori itu dicentang; bagian "Informasi pendakian" tampil di halaman tempat bila salah satu kolomnya terisi. Format baris Jalur/Titik, label impor, dan batas karakter ada di `shared/hiking.ts`. Jalankan `npm run d1:migrate` **sebelum** deploy; tanpa itu penyimpanan Tempat gagal.
 - Pencarian memakai `LIKE` (cukup untuk MVP); pencarian lanjutan (FTS) termasuk rilis lanjutan.
 - Wilayah awal: 38 provinsi; kabupaten/kota/kecamatan ditambah admin lewat menu Wilayah.
 

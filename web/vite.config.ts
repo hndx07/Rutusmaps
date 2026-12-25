@@ -16,5 +16,5 @@ export default defineConfig({
       assetFileNames: a => (/^jmmap\.css$/.test(a.name || '') ? 'jm-map.css' : 'assets/[name]-[hash][extname]') },
   } },
   // ../shared dipakai bersama Worker (fakta situs + FAQ chatbot); dev server harus boleh membacanya.
-  server: { fs: { allow: ['..'] }, proxy: { '/': { target: api, bypass: (r) => (r.url === '/' || /^\/(peta|tempat|destinasi|sejarah|tempat-unik|artikel|wilayah)(\/|$)/.test(r.url || '') ? undefined : r.url) }, '/api': api, '/media': api, '/articles': api, '/work': api, '/services': api, '/jasa': api, '/layanan': api, '/cara-kerja': api, '/booking': api, '/sitemap.xml': api, '/admin/config.js': api } },
+  server: { fs: { allow: ['..'] }, proxy: { '/': { target: api, bypass: (r) => (r.url === '/' || /^\/(peta|tempat|destinasi|pendakian|sejarah|tempat-unik|artikel|wilayah)(\/|$)/.test(r.url || '') ? undefined : r.url) }, '/api': api, '/media': api, '/articles': api, '/work': api, '/services': api, '/jasa': api, '/layanan': api, '/cara-kerja': api, '/booking': api, '/sitemap.xml': api, '/admin/config.js': api } },
 });

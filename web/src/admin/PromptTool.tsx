@@ -1,14 +1,15 @@
 
 import { useMemo, useState } from 'react';
 import { api } from './api';
+import { HIKE_CATEGORY_NAME, HIKE_FIELDS, LEVELS, POINT_FORMAT, POINT_TYPES, ROUTE_FORMAT } from '../../../shared/hiking';
 import { Status, useLoad } from './ui';
 import type { Row } from './types';
 
 // Pembuat prompt untuk AI agent. Murni sisi-klien: tidak menyimpan apa pun dan tidak memanggil AI.
 // Prompt menginstruksikan AI bekerja otonom (tanpa konfirmasi), memverifikasi fakta lintas sumber, dan memisahkan opini dari fakta.
 // Tab ini hanya dirender untuk peran admin di App.tsx; kode berada di bundel /admin (di belakang Cloudflare Access), bukan bundel publik.
-type Kind = 'places' | 'place_history' | 'articles';
-const KINDS: [Kind, string][] = [['places', 'Tempat'], ['place_history', 'Dokumentasi Tahunan'], ['articles', 'Artikel & Editorial']];
+type Kind = 'places' | 'hiking' | 'place_history' | 'articles';
+const KINDS: [Kind, string][] = [['places', 'Tempat'], ['hiking', 'Pendakian Gunung'], ['place_history', 'Dokumentasi Tahunan'], ['articles', 'Artikel & Editorial']];
 const TONES = ['Informatif & netral (ala ensiklopedia)', 'Naratif & hangat (bercerita)', 'Ringkas & praktis (panduan)', 'Akademis populer (berbasis sumber)'];
 const LENGTHS = ['300–500 kata', '600–900 kata', '1.000–1.500 kata', '1.500–2.500 kata'];
 const ART_TYPES = ['sejarah', 'cerita-lokal', 'ulasan', 'panduan', 'tematik'];
@@ -64,6 +65,7 @@ const AUTONOM = `ATURAN KERJA (OTONOM, MINIM KONFIRMASI):
 
 const CHECKS: Record<Kind, string> = {
   places: 'nama resmi & ejaan; wilayah administratif (desa/kelurahan, kecamatan, kabupaten/kota); koordinat cocok dengan alamat/wilayah; tahun berdiri/dibangun dan tokoh; status (mis. cagar budaya) & pengelola; jam buka, tiket, kontak, dan akses dari kanal resmi pengelola/instansi (catat tanggal cek); fasilitas yang benar-benar ada',
+  hiking: 'nama resmi & ejaan gunung; ketinggian puncak; wilayah administratif; koordinat puncak, basecamp, dan tiap pos; nama, jarak, dan waktu tempuh tiap jalur; ketersediaan sumber air menurut musim; tingkat aktivitas gunung (PVMBG/MAGMA Indonesia) serta status buka/tutup jalur, izin/simaksi, biaya, kuota, dan kontak darurat dari pengelola resmi (balai taman nasional, Perhutani, BKSDA, atau pengelola basecamp), lengkap dengan tanggal cek',
   place_history: 'tanggal/tahun peristiwa dan kesesuaiannya dengan ketepatan tanggal yang dipilih; kondisi sebelum & sesudah; pelaku/pengelola; apakah jenis perubahan benar-benar didukung sumber; urutan waktu tidak saling bertentangan',
   articles: 'klaim kunci, nama orang/tempat, tahun, angka & statistik beserta tahun datanya; kutipan (hanya bila terverifikasi persis, satu–dua kalimat, lengkap atribusi); keberadaan dan slug tempat yang ditautkan; tidak ada klaim yang hanya bersandar pada satu sumber lemah',
 };
@@ -79,6 +81,20 @@ const VERIFY = (kind: Kind) => `ATURAN VERIFIKASI FAKTA (WAJIB, MENYELURUH):
 - Parafrase semua sumber dengan kata-katamu sendiri; jangan menyalin paragraf.
 - Bila DATA kosong, riset sendiri dari nol dengan aturan yang sama.
 - Tulis dalam bahasa Indonesia baku yang enak dibaca, tanpa klise promosi ("surga tersembunyi", "wajib dikunjungi").`;
+
+// Khusus pendakian: data keliru dapat membahayakan pembaca, jadi aturannya lebih ketat daripada jenis konten lain.
+const HIKE_RULES = `ATURAN KHUSUS PENDAKIAN (WAJIB; mengalahkan aturan lain bila bertentangan):
+- Keselamatan pembaca didahulukan daripada kelengkapan. Koordinat, sumber air, status jalur, tingkat aktivitas gunung, biaya, kuota, dan nomor darurat hanya boleh ditulis bila ada sumbernya. Bila tidak ada, tulis "-" pada koordinat dan [PERLU VERIFIKASI: …] pada kolom teks. Jangan memperkirakan koordinat pos dari jarak atau dari titik lain.
+- Jangan mengaku pernah mendaki, melihat, atau mengalami apa pun kecuali tertulis di "PENGALAMAN ASLI PENULIS". Bila bagian itu kosong, tulis sebagai sudut pandang editorial.
+- Jangan menyarankan jalur tidak resmi, jalur yang ditutup, pendakian tanpa izin, atau pendakian di dalam radius bahaya.
+- Waktu tempuh ditulis sebagai rentang untuk pendaki rata-rata, sebutkan bila angka hanya berasal dari satu sumber. Sumber air musiman harus disebut musiman.
+- Jalur pendakian: satu baris per jalur, tanpa judul kolom, dengan format:
+  ${ROUTE_FORMAT}
+  Kesulitan: ${LEVELS.join(' / ')}. Sel tanpa data diisi "-".
+- Titik pendakian: satu baris per titik, urut dari basecamp ke puncak untuk tiap jalur, tanpa judul kolom, dengan format:
+  ${POINT_FORMAT}
+  Jenis hanya: ${Object.keys(POINT_TYPES).join(', ')}. Nama jalur harus sama persis dengan yang ditulis di Jalur pendakian. Koordinat berupa derajat desimal WGS84 dengan tanda titik (contoh format: -7.12345 | 110.12345); isi "-" pada lintang DAN bujur bila tidak pasti. Ketinggian berupa angka saja.
+- Jangan memakai tanda "|" di dalam nama atau catatan pada kedua kolom itu.`;
 
 const OPINI = (v: Record<string, any>) => {
   const mode = v.opin || 'auto', lean = String(v.lean ?? '').trim(), opts = String(v.opts ?? '').trim();
@@ -129,11 +145,12 @@ export default function PromptTool() {
     const extra = String(v.extra ?? '').trim() ? `\nARAHAN TAMBAHAN: ${String(v.extra).trim()}` : '';
     const head = 'Kamu adalah penulis editorial & peneliti untuk Jendela Maps, situs peta dan dokumentasi tempat di Indonesia. Hasil tulisanmu akan langsung disalin ke CMS tanpa disunting, jadi patuhi format dengan teliti, dan kerjakan secara mandiri tanpa meminta konfirmasi.';
 
-    if (kind === 'places') {
-      const labels = ['Judul', 'Slug', 'Ringkasan', 'Deskripsi', 'Alamat', 'Wilayah', 'Lintang', 'Bujur', 'Kategori', 'Sumber / referensi profil', 'Judul SEO', 'Deskripsi SEO', 'Jam buka', 'Tiket', 'Akses', 'Fasilitas', 'Kontak', 'Teks alternatif sampul'];
+    if (kind === 'places' || kind === 'hiking') {
+      const hike = kind === 'hiking';
+      const labels = ['Judul', 'Slug', 'Ringkasan', 'Deskripsi', 'Alamat', 'Wilayah', 'Lintang', 'Bujur', 'Kategori', 'Sumber / referensi profil', 'Judul SEO', 'Deskripsi SEO', 'Jam buka', 'Tiket', 'Akses', 'Fasilitas', 'Kontak', 'Teks alternatif sampul', ...(hike ? HIKE_FIELDS.map(f => f[1]) : [])];
       return `${head}
 
-TUGAS: Tulis profil lengkap sebuah TEMPAT untuk halaman tempat. Nada: ${v.tone}. Panjang kolom Deskripsi: ${v.len}. Tanggal hari ini: ${today}.
+TUGAS: Tulis ${hike ? 'panduan PENDAKIAN GUNUNG yang lengkap dan kontekstual (mengenal gunungnya, jalur, logistik, dan keselamatan)' : 'profil lengkap sebuah TEMPAT'} untuk halaman tempat. Nada: ${v.tone}. Panjang kolom Deskripsi: ${v.len}. Tanggal hari ini: ${today}.
 
 BATAS KARAKTER PER KOLOM:
 - Judul ≤ 160 · Slug ≤ 80 (huruf kecil-dan-minus, tanpa spasi/aksen) · Ringkasan ≤ 400 (2–3 kalimat pembuka, tanpa Markdown)
@@ -142,18 +159,20 @@ BATAS KARAKTER PER KOLOM:
 - Lintang dan Bujur: koordinat WGS84 lokasi utama, angka desimal terverifikasi; jika tidak pasti tulis "-" pada keduanya.
 - Judul SEO ≤ 60 ideal (maks 120) · Deskripsi SEO 140–160 (maks 300)
 - Jam buka ≤ 300 · Tiket ≤ 300 · Akses ≤ 500 · Fasilitas ≤ 500 · Kontak ≤ 300 (teks biasa satu baris, tanpa Markdown)
-- Teks alternatif sampul: satu kalimat deskriptif gambar sampul (≤ 140 karakter). Jangan membuat URL atau kunci uploads untuk Gambar sampul; file gambar tetap diunggah manual oleh admin.
+- Teks alternatif sampul: satu kalimat deskriptif gambar sampul (≤ 140 karakter). Jangan membuat URL atau kunci uploads untuk Gambar sampul; file gambar tetap diunggah manual oleh admin.${hike ? `
+- Kategori wajib memuat "${HIKE_CATEGORY_NAME}". Lintang dan Bujur = koordinat puncak.
+- ${HIKE_FIELDS.map(([, l, max]) => `${l}${l.includes('(mdpl)') ? ': bilangan bulat tanpa satuan' : ` ≤ ${max}`}`).join(' · ')} (teks biasa, tanpa Markdown)` : ''}
 
-STRUKTUR ANJURAN Deskripsi: pembuka kontekstual yang khas → bagian latar sejarah → bagian tentang apa yang bisa dilihat atau dilakukan → bagian tentang tips berkunjung → # Pandangan penulis (hanya bila mode opini aktif) → # Sumber & catatan. Tiga bagian tengah diberi sub-judul kreatif sesuai aturan gaya, bukan label baku. Pakai tabel/daftar hanya bila memang membantu.
+${hike ? `STRUKTUR ANJURAN Deskripsi: pembuka kontekstual yang khas → bagian tentang gunungnya (bentang alam, geologi, ekosistem) → bagian tentang makna, sejarah, atau adat setempat → bagian yang membandingkan karakter tiap jalur dan untuk siapa cocoknya → bagian tentang rencana perjalanan (itinerary) dari basecamp sampai turun → bagian tentang persiapan fisik, risiko, dan etika tanpa jejak → # Pandangan penulis (hanya bila mode opini aktif) → # Sumber & catatan. Bagian tengah diberi sub-judul kreatif sesuai aturan gaya. Data per jalur dan per titik cukup di kolom Jalur pendakian dan Titik pendakian; jangan diulang sebagai tabel di Deskripsi.` : `STRUKTUR ANJURAN Deskripsi: pembuka kontekstual yang khas → bagian latar sejarah → bagian tentang apa yang bisa dilihat atau dilakukan → bagian tentang tips berkunjung → # Pandangan penulis (hanya bila mode opini aktif) → # Sumber & catatan. Tiga bagian tengah diberi sub-judul kreatif sesuai aturan gaya, bukan label baku. Pakai tabel/daftar hanya bila memang membantu.`}
 
 ${OPENING_STYLE}
 
 ${STYLE}
 
-${EXPERIENCE(v)}
+${hike && !String(v.exp ?? '').trim() ? 'PENGALAMAN ASLI PENULIS: (tidak ada). Jangan menulis klaim pengalaman pribadi.' : EXPERIENCE(v)}
 
-IDENTITAS TEMPAT:
-${line('Nama tempat', v.title)}
+IDENTITAS ${hike ? 'GUNUNG' : 'TEMPAT'}:
+${line(hike ? 'Nama gunung' : 'Nama tempat', v.title)}${hike ? `\n${line('Ketinggian puncak (dari saya)', v.elev)}\n${line('Jalur yang harus dibahas', v.routes || 'semua jalur resmi yang dapat diverifikasi')}` : ''}
 ${line('Alamat', v.address)}
 ${line('Wilayah', nm(R.regions, v.region ? [v.region] : []).join(', '))}
 ${line('Koordinat (lintang, bujur)', [v.lat, v.lng].filter(Boolean).join(', '))}
@@ -173,7 +192,7 @@ ${facts}${extra}
 
 ${AUTONOM}
 
-${VERIFY(kind)}
+${VERIFY(kind)}${hike ? `\n\n${HIKE_RULES}` : ''}
 
 ${OPINI(v)}
 
@@ -196,6 +215,7 @@ BATAS KARAKTER PER KOLOM (teks biasa, tanpa Markdown):
 - Catatan koreksi ≤ 500: tampil publik. Isi hanya bila ada ketidakpastian/koreksi yang perlu diakui; selain itu "-".
 
 IDENTITAS ENTRI:
+${line('Judul dari saya (pertahankan maksudnya; rapikan bila perlu)', v.histTitle)}
 ${line('Tempat', place?.title)}
 ${line('Ketepatan tanggal', dateLbl)}
 ${line('Tanggal dokumentasi', v.date)}
@@ -285,8 +305,12 @@ ${FORMAT(labels)}`;
         </form>
         <form>
           <b>2. Data sesuai kolom isian</b>
-          {kind === 'places' && <>
-            <Lbl t="Judul (nama tempat)">{text('title')}</Lbl>
+          {(kind === 'places' || kind === 'hiking') && <>
+            <Lbl t={kind === 'hiking' ? 'Judul (nama gunung)' : 'Judul (nama tempat)'}>{text('title')}</Lbl>
+            {kind === 'hiking' && <>
+              <Lbl t="Ketinggian puncak (mdpl)">{text('elev')}</Lbl>
+              <Lbl t="Jalur yang dibahas (satu per baris)" hint="Kosongkan agar AI mencari semua jalur resmi.">{area('routes', '', 3)}</Lbl>
+            </>}
             <Lbl t="Alamat">{text('address')}</Lbl>
             <Lbl t="Wilayah"><select value={v.region ?? ''} onChange={e => set('region', e.target.value)}><option value="">— tidak ada —</option>{(refs.data.regions || []).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Lbl>
             <Lbl t="Lintang (contoh: -7.60790)">{text('lat')}</Lbl>
@@ -299,6 +323,7 @@ ${FORMAT(labels)}`;
             <Lbl t="Kontak">{text('contact')}</Lbl>
           </>}
           {kind === 'place_history' && <>
+            <Lbl t="Judul (opsional)" hint="Kosongkan agar AI yang membuat judul.">{text('histTitle', 'Contoh: Pembangunan jalur pejalan kaki di sisi timur')}</Lbl>
             <Lbl t="Tempat"><select value={v.place ?? ''} onChange={e => set('place', e.target.value)}><option value="">— tidak ada —</option>{(refs.data.places || []).map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></Lbl>
             <Lbl t="Ketepatan tanggal">{sel('prec', PREC)}</Lbl>
             <Lbl t="Tanggal dokumentasi (sesuai ketepatan)">{text('date', v.prec === 'year' ? '2019' : v.prec === 'month' ? '2019-08' : '2019-08-17')}</Lbl>
@@ -322,7 +347,7 @@ ${FORMAT(labels)}`;
           <b>3. Prompt siap salin <span className="dim" style={{ fontWeight: 400, fontSize: 12 }}>· {words.toLocaleString('id-ID')} kata</span></b>
           <textarea id="pt-out" readOnly rows={18} value={prompt} onFocus={e => e.currentTarget.select()} style={{ fontFamily: 'ui-monospace,Menlo,Consolas,monospace', fontSize: 12.5, lineHeight: 1.5 }} />
           <div><button type="button" onClick={copy}>{copied ? 'Tersalin ✓' : 'Salin prompt'}</button></div>
-          <p className="dim">Tempel ke AI agent (lebih baik yang punya akses web), lalu tempel seluruh balasannya ke kotak “Isi otomatis dari Markdown” di formulir. Baca Laporan verifikasi dan tuntaskan semua penanda [PERLU VERIFIKASI] sebelum status diubah ke Terbit.</p>
+          <p className="dim">Tempel ke AI agent (lebih baik yang punya akses web), lalu tempel seluruh balasannya ke kotak “Isi otomatis dari Markdown” di formulir{kind === 'hiking' ? ' Tempat' : ''}. Baca Laporan verifikasi dan tuntaskan semua penanda [PERLU VERIFIKASI] sebelum status diubah ke Terbit.</p>
         </form>
       </>}
     </>

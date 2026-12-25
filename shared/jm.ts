@@ -28,15 +28,16 @@ export const REGION_TYPES = ['provinsi', 'kabupaten', 'kota', 'kecamatan'] as co
 export const REGION_LABEL: Record<string, string> = { provinsi: 'Provinsi', kabupaten: 'Kabupaten', kota: 'Kota', kecamatan: 'Kecamatan' };
 
 // Halaman kurasi publik → kumpulan slug kategori. Ubah di sini bila taksonomi berkembang.
-export const CATEGORY_GROUPS: Record<'destinasi' | 'sejarah' | 'tempat-unik', { title: string; intro: string; slugs: string[] }> = {
+export const CATEGORY_GROUPS: Record<'destinasi' | 'pendakian' | 'sejarah' | 'tempat-unik', { title: string; intro: string; slugs: string[] }> = {
   destinasi: { title: 'Destinasi', intro: 'Tempat yang layak dikunjungi: alam, kawasan rekreasi, desa adat, ruang publik, dan kuliner.',
     slugs: ['wisata-alam', 'wisata-buatan', 'desa-adat', 'kawasan-kuliner', 'kawasan-konservasi', 'ruang-publik', 'arsitektur-dan-landmark'] },
+  pendakian: { title: 'Pendakian Gunung', intro: 'Peta gunung dan jalurnya: basecamp, pos, sumber air, area kemah, izin, musim, dan catatan keselamatan.', slugs: ['pendakian-gunung'] },
   sejarah: { title: 'Sejarah', intro: 'Situs, bangunan, dan warisan budaya yang menyimpan jejak masa lalu Nusantara.',
     slugs: ['situs-sejarah', 'bangunan-bersejarah', 'warisan-budaya', 'museum', 'situs-arkeologi'] },
   'tempat-unik': { title: 'Tempat Unik', intro: 'Tempat dengan keunikan tersendiri yang sulit dikelompokkan.', slugs: ['tempat-unik'] },
 };
 // Kategori yang ditandai schema.org TouristAttraction (selain itu: Place).
-export const TOURIST_SLUGS = ['wisata-alam', 'wisata-buatan', 'desa-adat', 'museum', 'kawasan-konservasi', 'situs-sejarah', 'situs-arkeologi', 'kawasan-kuliner'];
+export const TOURIST_SLUGS = ['wisata-alam', 'wisata-buatan', 'desa-adat', 'museum', 'kawasan-konservasi', 'situs-sejarah', 'situs-arkeologi', 'kawasan-kuliner', 'pendakian-gunung'];
 
 export const PER_PAGE_PUBLIC = 12;
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
