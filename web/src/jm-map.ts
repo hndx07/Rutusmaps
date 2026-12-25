@@ -28,6 +28,25 @@ async function boot(el: HTMLElement) {
   const ready = () => { el.classList.add('on'); el.removeAttribute('aria-busy'); };
   map.once('load', ready);
   map.once('error', ready); // style/tile gagal: lepas kerangka agar peta (latar polos + penanda) tetap terlihat
+  // Mode titik pendakian: data dari halaman tempat (data-titik), tanpa klaster agar tiap pos terlihat. Titik tidak disambung garis: jalur sebenarnya tidak lurus.
+  if (el.dataset.titik) {
+    type P = { t: string; l: string; n: string; r: string; e: string; c: string; x: number; y: number };
+    let pts: P[]; try { pts = JSON.parse(el.dataset.titik); } catch { return; }
+    const b = new maplibregl.LngLatBounds(); pts.forEach(p => b.extend([p.x, p.y]));
+    map.fitBounds(b, { padding: 50, maxZoom: 14, duration: 0 });
+    map.on('load', () => {
+      map.addSource('trail', { type: 'geojson', data: { type: 'FeatureCollection', features: pts.map(p => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [p.x, p.y] }, properties: p })) } });
+      map.addLayer({ id: 'trail', type: 'circle', source: 'trail', paint: { 'circle-radius': 8, 'circle-stroke-width': 2.5, 'circle-stroke-color': '#fff',
+        'circle-color': ['match', ['get', 't'], 'basecamp', '#104E92', 'pos', '#0078D7', 'sumber-air', '#0E8A97', 'area-kemah', '#2E7D32', 'puncak', '#B45309', 'bahaya', '#C62828', '#4C6C8C'] } });
+      map.on('click', 'trail', e => {
+        const f = e.features?.[0]; if (!f) return; const p = f.properties as P;
+        new maplibregl.Popup({ offset: 12 }).setLngLat((f.geometry as Point).coordinates as [number, number])
+          .setHTML(`<strong>${esc(p.n)}</strong><br>${[p.l, p.r, p.e && `${p.e} mdpl`].filter(Boolean).map(esc).join(' · ')}${p.c ? `<br>${esc(p.c)}` : ''}`).addTo(map);
+      });
+      map.on('mouseenter', 'trail', () => (map.getCanvas().style.cursor = 'pointer')); map.on('mouseleave', 'trail', () => (map.getCanvas().style.cursor = ''));
+    });
+    return;
+  }
   map.on('load', async () => {
     let data: FeatureCollection;
     try { const r = await fetch('/api/jm/map' + (q.toString() ? '?' + q : '')); if (!r.ok) throw new Error(String(r.status)); data = await r.json(); } catch { return; }

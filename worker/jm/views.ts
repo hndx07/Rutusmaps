@@ -2,6 +2,7 @@
 import { ARTICLE_LABEL, BRAND, CATEGORY_GROUPS, CHANGE_LABEL, REGION_LABEL, SOURCE_LABEL, TOURIST_SLUGS, docDateLabel } from '../../shared/jm';
 import { esc, md, plain, renderMd, wordCount, type JmEnv, type MdHeading } from './util';
 import { placeAds, type AdCfg } from './ads';
+import { hikeMapPoints, hikeSection } from './hike';
 import { mediaPath } from '../../shared/media';
 import { SOCIALS, normSocial } from '../../shared/social';
 import type { ArticleCard, CatRow, HistoryEntry, MediaInfo, PlaceCard, PlaceFull, RegionRow } from './store';
@@ -14,7 +15,7 @@ export type Page = {
   adSlots?: number; // jumlah slot iklan yang dirender di halaman ini (memicu CSP ketat + nonce di public.ts)
 };
 
-const NAV: [string, string, string][] = [['/', 'Beranda', 'home'], ['/peta', 'Peta', 'peta'], ['/tempat', 'Tempat', 'tempat'], ['/destinasi', 'Destinasi', 'destinasi'], ['/sejarah', 'Sejarah', 'sejarah'], ['/tempat-unik', 'Tempat Unik', 'unik'], ['/artikel', 'Artikel', 'artikel']];
+const NAV: [string, string, string][] = [['/', 'Beranda', 'home'], ['/peta', 'Peta', 'peta'], ['/tempat', 'Tempat', 'tempat'], ['/destinasi', 'Destinasi', 'destinasi'], ['/pendakian', 'Pendakian', 'pendakian'], ['/sejarah', 'Sejarah', 'sejarah'], ['/tempat-unik', 'Tempat Unik', 'unik'], ['/artikel', 'Artikel', 'artikel']];
 const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 export const qs = (p: Record<string, string | number | undefined | null>) => {
   const s = Object.entries(p).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
@@ -55,7 +56,7 @@ ${p.noindex ? '<meta name="robots" content="noindex,follow">' : '<meta name="rob
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(full)}"><meta name="twitter:description" content="${esc(plain(desc, 200))}"><meta name="twitter:image" content="${esc(p.image || ogImg(c))}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/jm.css?v=21"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
+<link rel="stylesheet" href="/jm.css?v=22"><link rel="stylesheet" href="/jm-embed.css?v=1">${p.map && p.active !== 'home' ? '<link rel="stylesheet" href="/jm-map.css">' : ''}
 <link rel="alternate" type="application/rss+xml" title="${esc(name)} — Artikel (RSS)" href="/feed.xml"><link rel="alternate" type="application/atom+xml" title="${esc(name)} — Artikel (Atom)" href="/atom.xml">${c.ads ? `<meta name="google-adsense-account" content="${esc(c.ads.client)}">` : ''}${p.extraHead || ''}
 ${ldAll.map(ld).join('\n')}</head>`;
   const nav = NAV.map(([h, l, k]) => `<a href="${h}"${p.active === k ? ' aria-current="page" class="on"' : ''}>${l}</a>`).join('');
@@ -70,7 +71,7 @@ ${ldAll.map(ld).join('\n')}</head>`;
 <div class="sbar"><div class="wrap"><form class="sr" action="/tempat" method="get" role="search"><input type="search" name="q" placeholder="Cari tempat di Nusantara…" aria-label="Cari tempat" maxlength="80" autocomplete="off"><button aria-label="Cari">⌕</button></form></div></div>
 <main id="isi">${p.body.startsWith('<section class="hero"') ? '' : `<div class="wrap">${bc}</div>`}${p.body}</main>
 <footer class="ft"><div class="wrap ft-in"><div><a class="brand" href="/"><img src="/logo-mark.svg" width="32" height="32" alt=""><span>Jendela<b>-maps</b></span></a><p>${esc(BRAND.principle)}</p>${site.footer_note ? `<p class="dim">${esc(site.footer_note)}</p>` : ''}<p class="ft-mail">Email: <a href="mailto:${BRAND.email}">${BRAND.email}</a></p></div>
-<nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
+<nav aria-label="Jelajahi"><b>Jelajahi</b><a href="/peta">Peta Nusantara</a><a href="/tempat">Direktori tempat</a><a href="/destinasi">Destinasi</a><a href="/pendakian">Pendakian gunung</a><a href="/sejarah">Sejarah</a><a href="/tempat-unik">Tempat unik</a></nav>
 <nav aria-label="Lainnya"><b>Lainnya</b><a href="/artikel">Artikel</a><a href="/wilayah">Wilayah</a><a href="/feed.xml">Umpan RSS</a><a href="/sitemap.xml">Peta situs</a></nav></div>
 <div class="wrap ft-mid">${socialHtml(c.settings.social)}<div class="ft-bar"><p class="ft-c">© ${new Date().getUTCFullYear()} ${name}</p><nav class="ft-l" aria-label="Info"><a href="/kebijakan-privasi">Kebijakan Privasi</a><a href="mailto:${BRAND.email}">Hubungi kami</a>${c.ads ? '<button type="button" class="lk js-consent">Atur persetujuan iklan</button>' : ''}</nav></div></div>
 <div class="wrap cred"><svg class="cred-ic" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m14 4-4 16"/></svg><span>developed by</span> <a href="https://rutusdev.com" rel="noopener" aria-label="Dikembangkan oleh @hndx07 — rutusdev.com">@hndx07</a></div>
@@ -102,8 +103,8 @@ export function pager(base: string, params: Record<string, string | number | und
   return `<nav class="pg" aria-label="Halaman">${page > 1 ? `<a rel="prev" href="${href(page - 1)}">← Sebelumnya</a>` : ''}${items}${page < pages ? `<a rel="next" href="${href(page + 1)}">Berikutnya →</a>` : ''}</nav>`;
 }
 const empty = (t: string) => `<p class="empty">${esc(t)}</p>`;
-const mapBox = (c: Ctx, o: { kategori?: string; wilayah?: string; focus?: string; compact?: boolean } = {}) =>
-  `<div id="jm-map" class="jm-map${o.compact ? ' compact' : ''}" data-api="/api/jm/map" data-style="${esc(c.env.MAP_STYLE_URL || '')}" data-kategori="${esc(o.kategori || '')}" data-wilayah="${esc(o.wilayah || '')}" data-focus="${esc(o.focus || '')}" role="region" aria-label="Peta interaktif" aria-busy="true"></div>`;
+const mapBox = (c: Ctx, o: { kategori?: string; wilayah?: string; focus?: string; compact?: boolean; points?: unknown[] } = {}) =>
+  `<div id="jm-map" class="jm-map${o.compact ? ' compact' : ''}" data-api="/api/jm/map" data-style="${esc(c.env.MAP_STYLE_URL || '')}" data-kategori="${esc(o.kategori || '')}" data-wilayah="${esc(o.wilayah || '')}" data-focus="${esc(o.focus || '')}"${o.points ? ` data-titik="${esc(JSON.stringify(o.points))}"` : ''} role="region" aria-label="Peta interaktif" aria-busy="true"></div>`;
 
 // Tempat pilihan: daftar ringkas di kiri, slide besar di kanan (yang terbesar/pertama = terbaru). Tata letak sama di ponsel, tablet, dan PC.
 export function featuredBlock(rows: PlaceCard[]): string {
@@ -178,7 +179,7 @@ ${spotlightBlock(d.spotlight, s.spotlight_title || 'Paling sering dikunjungi')}`
 
 // ---------- Direktori & kurasi ----------
 export function directory(c: Ctx, d: { title: string; intro: string; base: string; active: string; list: { rows: PlaceCard[]; total: number; page: number; per: number }; cats: CatRow[]; regions: RegionRow[];
-  f: { q?: string; kategori?: string; wilayah?: string; sort?: string }; groupCats?: CatRow[]; showFilter?: boolean }): Page {
+  f: { q?: string; kategori?: string; wilayah?: string; sort?: string }; groupCats?: CatRow[]; showFilter?: boolean; mapCat?: string }): Page {
   const f = d.f, filtered = !!(f.q || f.kategori || f.wilayah || (f.sort && f.sort !== 'terbaru'));
   const opt = (v: string, l: string, cur?: string) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`;
   const catList = d.groupCats || d.cats;
@@ -190,11 +191,12 @@ export function directory(c: Ctx, d: { title: string; intro: string; base: strin
   const catName = catList.find(x => x.slug === f.kategori)?.name, regName = d.regions.find(x => x.slug === f.wilayah)?.name;
   const title = [d.title, catName, regName].filter(Boolean).join(' — ') + (d.list.page > 1 ? ` (halaman ${d.list.page})` : '');
   const body = `<div class="wrap"><header class="ph-h"><h1>${esc(d.title)}</h1><p class="lead2">${esc(d.intro)}</p></header>${form}
+${d.mapCat ? mapBox(c, { kategori: d.mapCat, wilayah: f.wilayah }) : ''}
 <p class="count">${d.list.total.toLocaleString('id-ID')} tempat ditemukan</p>
 ${d.list.rows.length ? `<div class="grid">${d.list.rows.map((x, i) => placeCard(x, i < 3)).join('')}</div>` : empty(filtered ? 'Tidak ada tempat yang cocok dengan penelusuran ini.' : 'Belum ada tempat yang diterbitkan.')}
 ${pager(d.base, params, d.list.page, d.list.total, d.list.per)}</div>`;
   const cleanParams = { kategori: f.kategori, wilayah: f.wilayah, page: d.list.page > 1 ? d.list.page : undefined };
-  return { title, desc: d.intro, active: d.active, body, noindex: !!f.q || !!f.sort && f.sort !== 'terbaru', canonical: d.base + qs(cleanParams), crumbs: [[d.title]],
+  return { title, desc: d.intro, active: d.active, body, map: !!d.mapCat, noindex: !!f.q || !!f.sort && f.sort !== 'terbaru', canonical: d.base + qs(cleanParams), crumbs: [[d.title]],
     ld: d.list.rows.length ? [{ '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: d.list.rows.map((r, i) => ({ '@type': 'ListItem', position: (d.list.page - 1) * d.list.per + i + 1, url: `${c.origin}/tempat/${r.slug}`, name: r.title })) }] : [] };
 }
 
@@ -205,12 +207,15 @@ export function placeDetail(c: Ctx, d: { p: PlaceFull; chain: RegionRow[]; galle
   const visit = visitRows(p);
   const tourist = p.cats.some(x => TOURIST_SLUGS.includes(x.slug));
   const recent = d.history.slice(-3).reverse();
+  const trail = hikeMapPoints(p);
+  const hike = hikeSection(p, trail.length ? mapBox(c, { points: trail }) : '', dateId(p.hike_updated_at));
   const body = `<article class="wrap det"><header><div class="chips">${p.cats.map(x => `<a class="chip" href="/tempat?kategori=${x.slug}">${esc(x.name)}</a>`).join('')}</div><h1>${esc(p.title)}</h1>
 ${p.region_name ? `<p class="rg">${d.chain.map(r => `<a href="/wilayah/${r.slug}">${esc(r.name)}</a>`).join(', ')}</p>` : ''}
 ${p.verified_at ? `<p class="dim">Terakhir diverifikasi: ${dateId(p.verified_at)}</p>` : ''}</header>
 ${p.summary ? `<p class="lead2 place-summary">${esc(p.summary)}</p>` : ''}
 ${p.cover_key ? `<figure class="cover">${img(p.cover_key, p.cover_alt || p.title, { w: p.cover_w, h: p.cover_h, sizes: '(min-width:1100px) 1060px, 100vw', eager: true })}${p.cover_caption || p.cover_credit ? `<figcaption>${esc([p.cover_caption, p.cover_credit && `Foto: ${p.cover_credit}`].filter(Boolean).join(' · '))}</figcaption>` : ''}</figure>` : ''}
 <div class="cols"><div class="main">${p.description ? `<div class="prose">${md(p.description)}</div>` : ''}
+${hike}
 ${d.gallery.length ? `<section class="sec"><h2>Galeri</h2><div class="gal">${d.gallery.map(g => `<figure>${img(g.r2_key, g.alt_text || g.caption || `Foto ${p.title}`, { w: g.width, h: g.height, sizes: '(min-width:900px) 25vw, 50vw' })}${g.caption || g.credit ? `<figcaption>${esc([g.caption, g.credit && `Foto: ${g.credit}`].filter(Boolean).join(' · '))}</figcaption>` : ''}</figure>`).join('')}</div></section>` : ''}
 <section class="sec" id="riwayat"><div class="sec-h"><h2>Perubahan dari tahun ke tahun</h2>${d.history.length ? `<a href="${url}/riwayat">Lihat seluruh dokumentasi →</a>` : ''}</div>
 ${d.history.length ? `<ol class="mini">${recent.map(h => `<li><b>${esc(docDateLabel(h.documented_at, h.date_precision, h.year))}</b> <span class="chip">${esc(CHANGE_LABEL[h.change_type] || '')}</span> ${esc(h.title)}</li>`).join('')}</ol>` : empty('Belum ada dokumentasi perubahan untuk tempat ini.')}</section>
@@ -220,10 +225,10 @@ ${p.latitude != null && p.longitude != null ? `<dt>Koordinat</dt><dd>${p.latitud
 ${visit.length ? `<div class="box"><h2>Informasi kunjungan</h2><dl>${visit.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="dim">${p.visit_updated_at ? `Diperbarui ${dateId(p.visit_updated_at)}. ` : ''}Periksa kembali ke pengelola sebelum berkunjung.</p></div>` : ''}</aside></div>
 ${d.articles.length ? `<section class="sec"><h2>Artikel terkait</h2><div class="grid">${d.articles.map(x => articleCard(x)).join('')}</div></section>` : ''}
 ${d.related.length ? `<section class="sec"><h2>Tempat terkait</h2><div class="grid">${d.related.map(x => placeCard(x)).join('')}</div></section>` : ''}</article>`;
-  const geo = p.latitude != null && p.longitude != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.latitude, longitude: p.longitude } } : {};
+  const geo = p.latitude != null && p.longitude != null ? { geo: { '@type': 'GeoCoordinates', latitude: p.latitude, longitude: p.longitude, ...(p.hike_elevation ? { elevation: p.hike_elevation } : {}) } } : {};
   const crumbs: Crumb[] = [['Tempat', '/tempat'], ...(d.chain.length ? [[d.chain[0].name, `/wilayah/${d.chain[0].slug}`] as Crumb] : []), [p.title]];
   const autoDesc = `${p.title}${p.region_name ? ` di ${p.region_name}` : ''}: informasi, foto, dan dokumentasi perubahan dari tahun ke tahun.`;
-  return { title: p.seo_title || p.title, desc: p.seo_description || p.summary || plain(p.description) || autoDesc, active: 'tempat', body, crumbs, canonical: url,
+  return { title: p.seo_title || p.title, desc: p.seo_description || p.summary || plain(p.description) || autoDesc, active: 'tempat', body, map: trail.length > 0, crumbs, canonical: url,
     image: p.cover_key ? ogImg(c, p.cover_key, p.cover_alt) : undefined, imageAlt: p.cover_alt || undefined,
     ld: [{ '@context': 'https://schema.org', '@type': tourist ? 'TouristAttraction' : 'Place', name: p.title, url: c.origin + url, description: p.summary || plain(p.description) || autoDesc,
       ...(p.cover_key ? { image: [ogImg(c, p.cover_key, p.cover_alt)] } : {}),

@@ -2,6 +2,7 @@
 // autentikasi, MFA, dan pemeriksaan hak akses per kelompok (jm / jm_site / jm_stats / jm_audit) — RBAC tetap ditegakkan di server.
 // Alur Draft → Review → Published: editor boleh draft/review; hanya admin yang menerbitkan atau mengarsipkan.
 import { ADMIN_ONLY_STATUSES, ARTICLE_TYPES, CHANGE_TYPES, DATE_PRECISIONS, REGION_TYPES, SLUG_RE, SOURCE_TYPES, STATUSES, slugify, validDocDate } from '../../shared/jm';
+import { HIKE_FIELDS, HIKE_KEYS, parsePoints, parseRoutes } from '../../shared/hiking';
 import { clip, imageSize, json, nowIso, uuid, type JmEnv } from './util';
 import { stats } from './analytics';
 import { ADS_KEYS, CLIENT_RE, SLOT_RE } from './ads';
@@ -22,7 +23,8 @@ const ENT: Record<string, Ent> = {
     sel: 'p.*,m.r2_key AS cover_key,m.alt_text AS cover_alt', from: 'places p LEFT JOIN media m ON m.id=p.cover_media_id', order: 'p.updated_at DESC', where: 'p',
     cols: [T('title', 160, true), T('slug', 80), T('summary', 400), { n: 'description', k: 'long', max: 40000 }, T('address', 300), { n: 'region_id', k: 'ref' },
       { n: 'latitude', k: 'num', lo: -90, hi: 90 }, { n: 'longitude', k: 'num', lo: -180, hi: 180 }, ST, { n: 'featured', k: 'bool' }, T('seo_title', 120), T('seo_description', 300), { n: 'verified_at', k: 'date' },
-      T('visit_hours', 300), T('visit_ticket', 300), T('visit_access', 500), T('visit_facilities', 500), T('visit_contact', 300), { n: 'visit_updated_at', k: 'date' }] },
+      T('visit_hours', 300), T('visit_ticket', 300), T('visit_access', 500), T('visit_facilities', 500), T('visit_contact', 300), { n: 'visit_updated_at', k: 'date' },
+      { n: 'hike_elevation', k: 'int', lo: 1, hi: 9000 }, ...HIKE_FIELDS.slice(1).map(([n,, max]): Col => ({ n, k: 'long', max })), { n: 'hike_updated_at', k: 'date' }] },
   place_history: { table: 'place_history', titleCol: 'title', authored: true, published: false, rel: 'history', q: ['h.title'],
     sel: 'h.*,p.title AS place_title', from: 'place_history h JOIN places p ON p.id=h.place_id', order: 'h.year DESC,h.created_at DESC', where: 'h',
     cols: [{ n: 'place_id', k: 'ref', req: true }, { n: 'year', k: 'int', lo: 1000, hi: 2200 }, T('documented_at', 10), { n: 'date_precision', k: 'enum', en: DATE_PRECISIONS }, T('title', 200, true), { n: 'description', k: 'long', max: 20000 },
@@ -263,6 +265,8 @@ async function write(req: Request, env: JmEnv, me: JmMe, name: string, id: strin
     if ((m.latitude == null) !== (m.longitude == null)) return bad('coords', 'Isi lintang dan bujur bersamaan, atau kosongkan keduanya.');
     const visit = ['visit_hours', 'visit_ticket', 'visit_access', 'visit_facilities', 'visit_contact'];
     if (visit.some(k => k in v && v[k] !== (before?.[k] ?? null)) || (creating && visit.some(k => m[k]))) { if (!('visit_updated_at' in v) || !v.visit_updated_at) v.visit_updated_at = today(); }
+    if (HIKE_KEYS.some(k => k in v && v[k] !== (before?.[k] ?? null)) && !v.hike_updated_at) v.hike_updated_at = today();
+    const lines = [...parseRoutes(v.hike_routes).errors, ...parsePoints(v.hike_points).errors]; if (lines.length) return bad('hike_format', lines.slice(0, 3).join(' '));
   }
   const finalStatus = (v.status ?? before?.status) as string | undefined;
   if (finalStatus === 'published') {

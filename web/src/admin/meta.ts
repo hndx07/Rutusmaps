@@ -1,5 +1,6 @@
 // Konfigurasi tabel admin (dipindahkan dari admin.js lama). Kelompok hak akses harus selaras dengan GROUP di worker/index.ts;
 // server tetap yang memutuskan.
+import { HIKE_FIELDS, POINT_FORMAT, POINT_TYPES, ROUTE_FORMAT } from '../../../shared/hiking';
 export type Field = [string, string?, any?];
 export type Tab = { label: string; title?: string; sub?: string[]; ro?: boolean; f?: Field[]; print?: string;
   dash?: boolean; billing?: boolean; pipeline?: boolean; media?: boolean; settings?: boolean; security?: boolean; analytics?: boolean; prompt?: boolean; adminOnly?: boolean };
@@ -28,6 +29,10 @@ const LBL: Record<string, string> = { title:'Judul', slug:'Slug (huruf kecil-dan
   visit_hours:'Jam buka', visit_ticket:'Tiket', visit_access:'Akses', visit_facilities:'Fasilitas', visit_contact:'Kontak', visit_updated_at:'Informasi kunjungan diperbarui (kosong = hari ini)',
   publisher:'Penerbit / pemilik', url:'URL', source_type:'Jenis sumber', accessed_at:'Tanggal akses', tagline:'Tagline', contact_email:'Email kontak', adsense_client:'ID penayang AdSense (ca-pub-…)', adsense_slot_tengah:'ID slot iklan tengah artikel (angka)', adsense_slot_akhir:'ID slot iklan akhir artikel (angka)', seo_title:'Judul SEO beranda (tag <title>; kosong = "Jendela Maps — Peta, Sejarah, dan Tempat Menarik di Nusantara")', hero_title:'Judul utama landing', hero_subtitle:'Sub-judul landing', hero_intro:'Paragraf pengantar landing', tile_1_title:'Kartu 1 — judul', tile_1_desc:'Kartu 1 — deskripsi', tile_2_title:'Kartu 2 — judul', tile_2_desc:'Kartu 2 — deskripsi', tile_3_title:'Kartu 3 — judul', tile_3_desc:'Kartu 3 — deskripsi', tile_4_title:'Kartu 4 — judul', tile_4_desc:'Kartu 4 — deskripsi', categories_title:'Judul bagian kategori', map_title:'Judul bagian peta', featured_title:'Judul bagian tempat pilihan', history_title:'Judul bagian dokumentasi', articles_title:'Judul bagian artikel', footer_note:'Catatan footer', youtube:'YouTube (URL atau @nama)', tiktok:'TikTok (URL atau @nama)', instagram:'Instagram (URL atau @nama)', facebook:'Facebook (URL atau nama halaman)', summary_:'Ringkasan',
   create:'Buat', update:'Ubah', delete:'Hapus', upload:'Unggah', status_:'Status', admin:'Admin', editor:'Editor', viewer:'Pembaca', success:'Berhasil', failure:'Gagal', denied:'Ditolak' };
+for (const [k, l] of HIKE_FIELDS) LBL[k] = `Pendakian — ${l}`;
+LBL.hike_routes += `. Satu baris per jalur: ${ROUTE_FORMAT}`;
+LBL.hike_points += `. Satu baris per titik: ${POINT_FORMAT}. Jenis: ${Object.keys(POINT_TYPES).join(', ')}. Koordinat belum pasti: isi "-"`;
+LBL.hike_updated_at = 'Pendakian — informasi diperbarui (kosong = hari ini)';
 export const GRP: Record<string, string> = { places:'jm', place_history:'jm', categories:'jm', regions:'jm', sources:'jm', articles:'jm', media:'jm', analytics:'jm_stats', settings:'jm_site', audit:'jm_audit', prompt:'jm' };
 export const L = (k: unknown): string => (k == null || k === '' ? '' : LBL[String(k)] || String(k));
 const STATUS: Field = ['status', 'select', ['draft', 'review', 'published', 'archived']];
@@ -35,8 +40,9 @@ export const T: Record<string, Tab> = {
   ringkasan: { label:'Dashboard', dash:true },
   places: { label:'Tempat', title:'title', sub:['status','slug'], f:[['title'],['slug'],['summary','textarea'],['description','markdown'],['address'],['region_id','ref','regions'],['latitude','number'],['longitude','number'],
     ['category_ids','multi','categories'],['cover_key','image'],['cover_alt'],['gallery','gallery'],['source_ids','multi','sources'],STATUS,['featured','check'],['verified_at','date'],['seo_title'],['seo_description'],
-    ['visit_hours'],['visit_ticket'],['visit_access'],['visit_facilities'],['visit_contact'],['visit_updated_at','date']] },
-  place_history: { label:'Dokumentasi Tahunan', title:'title', sub:['place_title','documented_at','change_type','status'], f:[['place_id','ref','places'],['date_precision','select',['year','month','day']],['documented_at'],['year','number'],['title'],['description','markdown'],
+    ['visit_hours'],['visit_ticket'],['visit_access'],['visit_facilities'],['visit_contact'],['visit_updated_at','date'],
+    ['hike_elevation','number'],...HIKE_FIELDS.slice(1).map(([k]): Field => [k, 'textarea']),['hike_updated_at','date']] },
+  place_history: { label:'Dokumentasi Tahunan', title:'title', sub:['place_title','documented_at','change_type','status'], f:[['title'],['place_id','ref','places'],['date_precision','select',['year','month','day']],['documented_at'],['year','number'],['description','markdown'],
     ['change_type','select',['fasilitas','akses','kondisi-fisik','fungsi','konservasi','lingkungan','lainnya']],['source_id','ref','sources'],['gallery','gallery'],['correction_note','textarea'],STATUS] },
   articles: { label:'Artikel & Editorial', title:'title', sub:['article_type','status'], f:[['title'],['slug'],['excerpt','textarea'],['article_type','select',['sejarah','cerita-lokal','ulasan','panduan','tematik']],['body','markdown'],['place_ids','multi','places'],['latitude','number'],['longitude','number'],
     ['cover_key','image'],['cover_alt'],['author_name'],['published_at','datetime'],STATUS,['seo_title'],['seo_description']] },

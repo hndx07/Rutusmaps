@@ -39,7 +39,7 @@ h1,h2,h3{line-height:1.25;letter-spacing:-.01em;margin:0 0 .5em;color:var(--gx)}
 .bc{display:flex;gap:6px;flex-wrap:wrap;font-size:.85rem;color:var(--dim);padding:16px 0 0}.bc a{color:var(--dim)}.bc i{font-style:normal;opacity:.6}
 /* detail */
 .det header{padding-top:8px}.cover{margin:12px 0 0}.cover img{width:100%;max-height:520px;object-fit:cover;border-radius:var(--r)}figcaption{font-size:.82rem;color:var(--dim);padding:6px 2px}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:34px;margin-top:22px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:34px;margin-top:22px}@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
 .box{background:#fff;border:1px solid var(--ln);border-radius:var(--r);padding:18px;margin-bottom:16px}.box h2{font-size:1.05rem}dl{margin:0}dt{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);margin-top:10px}dd{margin:2px 0 0}
 .prose{max-width:760px}.prose p,.prose ul{margin:0 0 1em}.prose h2,.prose h3,.prose h4{margin:1.4em 0 .5em}.art{max-width:860px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin:14px 0}.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}.gal figure,.ba figure{margin:0}
@@ -426,3 +426,10 @@ dt{margin-top:16px;letter-spacing:.03em}dd{margin-top:4px;line-height:1.6}
 .place-summary{max-width:900px;margin:22px 0 28px;font-size:clamp(1.1rem,1.8vw,1.32rem)}
 @media(max-width:700px){.place-summary{margin:18px 0 22px;font-size:1.06rem;line-height:1.7}.place-summary::before,.art>.lead2::before{font-size:3.8rem;top:-.05em}}
 @media print{.place-summary,.art>.lead2{background:none;-webkit-text-fill-color:currentColor;color:#104E92}}
+
+/* Informasi pendakian (halaman tempat). Warna titik sama dengan lapisan "trail" di web/src/jm-map.ts. */
+.hk dd{white-space:pre-line}
+.hk-lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem;margin-top:0}.hk-lg span{display:inline-flex;align-items:center;gap:6px}
+.hk-lg i{width:12px;height:12px;border-radius:50%;background:var(--dim)}.hk-lg .hk-basecamp{background:#104E92}.hk-lg .hk-pos{background:#0078D7}.hk-lg .hk-sumber-air{background:#0E8A97}
+.hk-lg .hk-area-kemah{background:#2E7D32}.hk-lg .hk-puncak{background:#B45309}.hk-lg .hk-bahaya{background:#C62828}
+#pendakian .jm-map{height:420px;margin-bottom:12px}

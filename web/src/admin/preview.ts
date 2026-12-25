@@ -2,6 +2,8 @@
 // dan stylesheet publik (/jm.css), lalu membuka hasilnya di tab baru (blob). Tidak menyimpan apa pun.
 // Tidak memakai skrip/iframe/<base> karena CSP panel admin (public/_headers) memblokirnya; semua URL dibuat absolut.
 import { renderMd, esc, wordCount, videoLink, type MdHeading } from '../../../worker/jm/util';
+import { hikeSection } from '../../../worker/jm/hike';
+import { HIKE_CATEGORY, HIKE_KEYS, hasHike, parsePoints, parseRoutes } from '../../../shared/hiking';
 import { mediaPath } from '../../../shared/media';
 import { ARTICLE_LABEL } from '../../../shared/jm';
 import type { Row } from './types';
@@ -29,7 +31,7 @@ export function buildPreview(tab: string, v: V, refs: Record<string, Row[]>, sav
 
   // Peringatan yang membantu admin sebelum menerbitkan.
   const warn: string[] = [];
-  const todo = (str(bodyKey).match(/\[PERLU VERIFIKASI/gi) || []).length + (str('excerpt') + str('summary')).split('[PERLU VERIFIKASI').length - 1;
+  const todo = (str(bodyKey).match(/\[PERLU VERIFIKASI/gi) || []).length + [str('excerpt'), str('summary'), ...HIKE_KEYS.map(str)].join('\n').split('[PERLU VERIFIKASI').length - 1;
   if (todo) warn.push(`${todo} penanda [PERLU VERIFIKASI] masih ada di teks`);
   if (!str('title')) warn.push('judul kosong');
   if (tab !== 'place_history' && !str('slug')) warn.push('slug kosong');
@@ -39,6 +41,12 @@ export function buildPreview(tab: string, v: V, refs: Record<string, Row[]>, sav
   if (tab === 'articles' && str('excerpt').length > 300) warn.push('kutipan singkat melebihi 300 karakter');
   if (tab === 'articles' && !str('excerpt')) warn.push('kutipan singkat kosong');
   if (/!\[[^\]]*\]\((?!uploads\/|\/media\/|demo\/)/.test(str(bodyKey))) warn.push('ada gambar dengan alamat yang tidak dikenali (hanya kunci uploads/… yang tampil)');
+
+  if (tab === 'places' && hasHike(v)) {
+    warn.push(...parseRoutes(v.hike_routes).errors, ...parsePoints(v.hike_points).errors);
+    const cat = (refs.categories || []).find(x => x.slug === HIKE_CATEGORY);
+    if (cat && !(v.category_ids || []).includes(cat.id)) warn.push(`kategori "${cat.name}" belum dicentang, jadi tempat ini tidak muncul di halaman /pendakian`);
+  }
 
   const status = STATUS_ID[str('status')] || (tab === 'places' || tab === 'articles' || tab === 'place_history' ? 'Draf' : '');
   const sched = str('published_at') && Date.parse(str('published_at')) > Date.now() ? ` · terjadwal ${str('published_at').replace('T', ' ')}` : '';
@@ -54,7 +62,7 @@ ${names.length ? `<section class="sec"><h2>Tempat dalam artikel ini</h2><p>${nam
   } else if (tab === 'places') {
     const info = [['Jam buka', 'visit_hours'], ['Tiket', 'visit_ticket'], ['Akses', 'visit_access'], ['Fasilitas', 'visit_facilities'], ['Kontak', 'visit_contact']].filter(([, k]) => str(k)).map(([l, k]) => `<li><b>${l}:</b> ${esc(str(k))}</li>`).join('');
     main = `<article class="wrap art"><header><h1>${esc(title)}</h1>${str('address') ? `<p class="dim meta">${esc(str('address'))}</p>` : ''}</header>
-${str('summary') ? `<p class="lead2">${esc(str('summary'))}</p>` : ''}${cover}${toc(doc.headings)}<div class="prose">${doc.html || '<p class="dim">(Deskripsi belum diisi)</p>'}${info ? `<h2>Informasi kunjungan</h2><ul>${info}</ul>` : ''}</div></article>`;
+${str('summary') ? `<p class="lead2">${esc(str('summary'))}</p>` : ''}${cover}${toc(doc.headings)}<div class="prose">${doc.html || '<p class="dim">(Deskripsi belum diisi)</p>'}${info ? `<h2>Informasi kunjungan</h2><ul>${info}</ul>` : ''}</div>${hikeSection(v)}</article>`;
   } else {
     const place = (refs.places || []).find(p => p.id === v.place_id)?.title;
     main = `<article class="wrap art"><header><div class="chips"><span class="chip">${esc(CHANGE_ID[str('change_type')] || str('change_type'))}</span></div><h1>${esc(title)}</h1><p class="dim meta">${[place && esc(place), str('documented_at') || str('year')].filter(Boolean).join(' · ')}</p></header>
@@ -62,7 +70,7 @@ ${str('summary') ? `<p class="lead2">${esc(str('summary'))}</p>` : ''}${cover}${
   }
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pratinjau — ${esc(title)}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="${origin}/jm.css?v=21"><link rel="stylesheet" href="${origin}/jm-embed.css?v=1"></head><body>${banner}<main style="padding:24px 0 64px">${main}</main></body></html>`;
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="${origin}/jm.css?v=22"><link rel="stylesheet" href="${origin}/jm-embed.css?v=1"></head><body>${banner}<main style="padding:24px 0 64px">${main}</main></body></html>`;
 }
 
 // Tautan sementara + klik terprogram: tidak bergantung pada nilai kembalian window.open (yang menjadi null bila ada COOP/noopener).

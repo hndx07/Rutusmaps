@@ -10,7 +10,7 @@
 import { clip, origin, type JmEnv } from './util';
 
 const BOT = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|headless|lighthouse|pingdom|uptime|monitor|curl\/|wget|python-requests|httpclient|go-http|java\/|axios|node-fetch|scrapy|preview|phantom|selenium|puppeteer|playwright/i;
-const PUBLIC_PATH = /^\/$|^\/(peta|tempat|destinasi|sejarah|tempat-unik|artikel|wilayah)(\/[a-z0-9-]{1,80}){0,2}$/;
+const PUBLIC_PATH = /^\/$|^\/(peta|tempat|destinasi|pendakian|sejarah|tempat-unik|artikel|wilayah)(\/[a-z0-9-]{1,80}){0,2}$/;
 const SEARCH = /(^|\.)(google|bing|duckduckgo|yahoo|baidu|yandex|ecosia|startpage|brave|qwant)\./i;
 const SOCIAL = /(^|\.)(facebook|instagram|t\.co|twitter|x\.com|tiktok|youtube|whatsapp|wa\.me|telegram|t\.me|linkedin|pinterest|reddit|threads)(\.|$)/i;
 const wib = (ms = Date.now()) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10); // hari kalender WIB
